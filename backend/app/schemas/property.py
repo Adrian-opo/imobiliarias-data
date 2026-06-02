@@ -77,6 +77,8 @@ class PropertyListOut(BaseModel):
     built_area: Optional[float] = None
     status: str
     is_new: bool
+    city: str = "Ji-Paraná"
+    city_slug: Optional[str] = None
     first_seen_at: datetime
     last_seen_at: datetime
     thumbnail_url: Optional[str] = None
@@ -96,6 +98,8 @@ class PropertyFilterParams(BaseModel):
     garage_spaces: Optional[int] = None
     is_new: Optional[bool] = None
     source_id: Optional[UUID] = None
+    city_id: Optional[UUID] = None
+    city_slug: Optional[str] = None
     search: Optional[str] = None
     ordering: Optional[str] = "last_seen_at"
     page: int = Field(default=1, ge=1)

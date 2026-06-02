@@ -1,11 +1,9 @@
 from fastapi import APIRouter
 
-from app.api.routes import health, properties
+from app.api.routes import health, properties, cities
 
 api_router = APIRouter()
 
 api_router.include_router(health.router, tags=["health"])
 api_router.include_router(properties.router, tags=["properties"])
-
-# Additional routes can be added here
-# api_router.include_router(sources.router, prefix="/sources", tags=["sources"])
+api_router.include_router(cities.router, prefix="/cities", tags=["cities"])

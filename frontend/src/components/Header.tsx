@@ -1,23 +1,56 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
+import CitySelector, {
+  getStoredCitySlug,
+  setStoredCitySlug,
+} from "./CitySelector";
+import { getCities } from "@/services/api";
+import type { City } from "@/types";
 
 export default function Header() {
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [cities, setCities] = useState<City[]>([]);
+  const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(null);
   const router = useRouter();
+
+  useEffect(() => {
+    const stored = getStoredCitySlug();
+    if (stored) setSelectedCitySlug(stored);
+
+    getCities()
+      .then((res) => setCities(res.data))
+      .catch(() => {});
+  }, []);
 
   function handleSearch(e: React.FormEvent) {
     e.preventDefault();
+    const cityParam = selectedCitySlug ? `&city=${selectedCitySlug}` : "";
     if (searchTerm.trim()) {
-      router.push(`/imoveis?search=${encodeURIComponent(searchTerm.trim())}`);
+      router.push(
+        `/imoveis?search=${encodeURIComponent(searchTerm.trim())}${cityParam}`
+      );
     } else {
-      router.push("/imoveis");
+      router.push(`/imoveis${selectedCitySlug ? `?city=${selectedCitySlug}` : ""}`);
     }
     setSearchTerm("");
   }
+
+  function handleCityChange(slug: string) {
+    setSelectedCitySlug(slug);
+    setStoredCitySlug(slug);
+  }
+
+  const selectedCity = cities.find((c) => c.slug === selectedCitySlug);
+  const logoText = selectedCity && selectedCity.slug !== "ji-parana"
+    ? `Imóveis ${selectedCity.name}`
+    : "Imóveis Ji-Paraná";
+  const logoAbbr = selectedCity && selectedCity.slug !== "ji-parana"
+    ? selectedCity.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase()
+    : "JP";
 
   return (
     <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
@@ -26,14 +59,25 @@ export default function Header() {
           {/* Logo */}
           <Link href="/" className="flex items-center gap-2 shrink-0">
             <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white text-sm font-bold">
-              JP
+              {logoAbbr}
             </div>
             <div className="hidden sm:block">
               <span className="text-lg font-bold text-gray-900">
-                Imóveis Ji-Paraná
+                {logoText}
               </span>
             </div>
           </Link>
+
+          {/* City Selector */}
+          {cities.length > 0 && (
+            <div className="hidden sm:block">
+              <CitySelector
+                cities={cities}
+                currentSlug={selectedCitySlug}
+                onCityChange={handleCityChange}
+              />
+            </div>
+          )}
 
           {/* Search - Desktop */}
           <form
@@ -75,7 +119,10 @@ export default function Header() {
             <Link href="/" className="btn-ghost text-sm">
               Início
             </Link>
-            <Link href="/imoveis" className="btn-ghost text-sm">
+            <Link
+              href={selectedCitySlug ? `/imoveis?city=${selectedCitySlug}` : "/imoveis"}
+              className="btn-ghost text-sm"
+            >
               Imóveis
             </Link>
             <Link href="/novos" className="btn-ghost text-sm">
@@ -122,6 +169,15 @@ export default function Header() {
       {mobileOpen && (
         <div className="border-t border-gray-200 md:hidden">
           <div className="container-page py-4 space-y-3">
+            {/* City selector - mobile */}
+            {cities.length > 0 && (
+              <CitySelector
+                cities={cities}
+                currentSlug={selectedCitySlug}
+                onCityChange={handleCityChange}
+              />
+            )}
+
             <form onSubmit={handleSearch}>
               <input
                 type="text"
@@ -140,7 +196,7 @@ export default function Header() {
                 Início
               </Link>
               <Link
-                href="/imoveis"
+                href={selectedCitySlug ? `/imoveis?city=${selectedCitySlug}` : "/imoveis"}
                 className="btn-ghost justify-start"
                 onClick={() => setMobileOpen(false)}
               >

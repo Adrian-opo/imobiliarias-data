@@ -6,15 +6,15 @@ import AnimatedFavicon from "@/components/AnimatedFavicon";
 
 export const metadata: Metadata = {
   title: {
-    default: "Imóveis Ji-Paraná - Central de Imóveis",
-    template: "%s | Imóveis Ji-Paraná",
+    default: "Imóveis - Central de Imóveis",
+    template: "%s | Imóveis",
   },
   description:
-    "Central de imóveis de Ji-Paraná - Encontre o imóvel ideal na capital do café de Rondônia. Imóveis de várias imobiliárias em um só lugar.",
+    "Central de imóveis de Rondônia - Encontre o imóvel ideal. Imóveis de várias imobiliárias em um só lugar.",
   openGraph: {
-    title: "Imóveis Ji-Paraná",
+    title: "Imóveis - Central de Imóveis",
     description:
-      "Central de imóveis de Ji-Paraná - Encontre o imóvel ideal na capital do café de Rondônia.",
+      "Central de imóveis de Rondônia - Encontre o imóvel ideal.",
     locale: "pt_BR",
     type: "website",
   },

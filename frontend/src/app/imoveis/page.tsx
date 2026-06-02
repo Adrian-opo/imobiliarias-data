@@ -11,12 +11,19 @@ import LoadingSpinner from "@/components/LoadingSpinner";
 import EmptyState from "@/components/EmptyState";
 import ErrorState from "@/components/ErrorState";
 
-import { getProperties, getSources, formatDateTime } from "@/services/api";
-import type { Property, PropertyFilters, Source, PaginationMeta } from "@/types";
+import { getProperties, getSources, getCities, formatDateTime } from "@/services/api";
+import type { Property, PropertyFilters, Source, PaginationMeta, City } from "@/types";
+
+const CITY_NAMES: Record<string, string> = {
+  "ji-parana": "Ji-Paraná",
+  "ouro-preto-do-oeste": "Ouro Preto do Oeste",
+};
 
 function ImoveisContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
+
+  const [cities, setCities] = useState<City[]>([]);
 
   // Derive filters from URL
   const filtersFromUrl = useCallback((): PropertyFilters => {
@@ -46,6 +53,7 @@ function ImoveisContent() {
       sort: searchParams.get("sort") || undefined,
       page: searchParams.get("page") ? Number(searchParams.get("page")) : 1,
       per_page: 24,
+      city_slug: searchParams.get("city") || undefined,
     };
   }, [searchParams]);
 
@@ -58,6 +66,9 @@ function ImoveisContent() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [lastUpdated, setLastUpdated] = useState<string | null>(null);
 
+  const citySlug = searchParams.get("city") || undefined;
+  const cityName = citySlug ? (CITY_NAMES[citySlug] || cities.find(c => c.slug === citySlug)?.name || citySlug) : null;
+
   // Sync filters with URL
   function syncUrl(newFilters: PropertyFilters) {
     const params = new URLSearchParams();
@@ -65,6 +76,8 @@ function ImoveisContent() {
       if (value === undefined || value === null) return;
       if (key === "type" && Array.isArray(value) && value.length > 0) {
         params.set(key, value.join(","));
+      } else if (key === "city_slug") {
+        params.set("city", String(value));
       } else if (key !== "per_page") {
         params.set(key, String(value));
       }
@@ -81,7 +94,6 @@ function ImoveisContent() {
   function handleRemoveFilter(key: keyof PropertyFilters) {
     const updated = { ...filters };
     delete updated[key];
-    // If removing type, we need to clear the entire array
     if (key === "type") {
       delete updated.type;
     }
@@ -90,8 +102,10 @@ function ImoveisContent() {
   }
 
   function handleClearAll() {
-    setFilters({ page: 1, per_page: 24 });
-    router.push("/imoveis", { scroll: false });
+    const baseFilters: PropertyFilters = { page: 1, per_page: 24 };
+    if (citySlug) baseFilters.city_slug = citySlug;
+    setFilters(baseFilters);
+    syncUrl(baseFilters);
   }
 
   function handlePageChange(page: number) {
@@ -101,10 +115,19 @@ function ImoveisContent() {
     window.scrollTo({ top: 0, behavior: "smooth" });
   }
 
-  // Fetch sources once
+  function handleCityFilter(slug: string) {
+    const updated = { ...filters, city_slug: slug || undefined, page: 1 };
+    setFilters(updated);
+    syncUrl(updated);
+  }
+
+  // Fetch sources and cities once
   useEffect(() => {
     getSources()
       .then((res) => setSources(res.data))
+      .catch(() => {});
+    getCities()
+      .then((res) => setCities(res.data))
       .catch(() => {});
   }, []);
 
@@ -140,7 +163,9 @@ function ImoveisContent() {
         <h1 className="text-xl sm:text-2xl font-bold text-gray-900">
           {searchTerm
             ? `Resultados para "${searchTerm}"`
-            : "Imóveis em Ji-Paraná"}
+            : cityName
+              ? `Imóveis em ${cityName}`
+              : "Imóveis"}
         </h1>
         {meta && !loading && (
           <p className="text-sm text-gray-500 mt-1">
@@ -153,6 +178,35 @@ function ImoveisContent() {
           </p>
         )}
       </div>
+
+      {/* City tabs */}
+      {cities.length > 0 && (
+        <div className="flex items-center gap-2 mb-4 overflow-x-auto pb-1">
+          <button
+            onClick={() => handleCityFilter("")}
+            className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+              !citySlug
+                ? "bg-brand-600 text-white"
+                : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+            }`}
+          >
+            Todas
+          </button>
+          {cities.map((city) => (
+            <button
+              key={city.slug}
+              onClick={() => handleCityFilter(city.slug)}
+              className={`shrink-0 rounded-full px-4 py-1.5 text-sm font-medium transition-colors ${
+                citySlug === city.slug
+                  ? "bg-brand-600 text-white"
+                  : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+              }`}
+            >
+              {city.name}
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Mobile: filter toggle + sort */}
       <div className="flex items-center gap-2 mb-4 lg:hidden">

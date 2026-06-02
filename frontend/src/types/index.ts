@@ -102,6 +102,13 @@ export interface PaginationMeta {
   has_more: boolean;
 }
 
+export interface City {
+  id: string;
+  name: string;
+  state: string;
+  slug: string;
+}
+
 export interface PropertyFilters {
   search?: string;
   purpose?: PropertyPurpose;
@@ -117,4 +124,5 @@ export interface PropertyFilters {
   sort?: string;
   page?: number;
   per_page?: number;
+  city_slug?: string;
 }

@@ -9,6 +9,7 @@ import type {
   PropertyFilters,
   Source,
   StatsResponse,
+  City,
 } from "@/types";
 
 const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
@@ -226,6 +227,7 @@ export async function getProperties(
   if (filters.source_id) params.set("source_id", filters.source_id);
   if (filters.is_new !== undefined)
     params.set("is_new", filters.is_new ? "true" : "false");
+  if (filters.city_slug) params.set("city_slug", filters.city_slug);
   if (filters.sort) {
     const sortMap: Record<string, string> = {
       created_at_desc: "newest",
@@ -263,6 +265,17 @@ export async function getProperty(
   return {
     data: mapProperty(response),
     related: [],
+  };
+}
+
+// ============================================================
+// Cities
+// ============================================================
+
+export async function getCities(): Promise<{ data: City[] }> {
+  const response = await fetchApi<City[]>("/api/v1/cities");
+  return {
+    data: response,
   };
 }
 

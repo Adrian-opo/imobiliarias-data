@@ -6,21 +6,36 @@ import { useRouter } from "next/navigation";
 import SearchBar from "@/components/SearchBar";
 import PropertyCard from "@/components/PropertyCard";
 import LoadingSpinner from "@/components/LoadingSpinner";
-import { getProperties, getStats } from "@/services/api";
-import type { Property, StatsResponse } from "@/types";
+import { getProperties, getStats, getCities } from "@/services/api";
+import { getStoredCitySlug, setStoredCitySlug } from "@/components/CitySelector";
+import type { Property, StatsResponse, City } from "@/types";
 
 export default function HomePage() {
   const router = useRouter();
   const [recentProperties, setRecentProperties] = useState<Property[]>([]);
   const [stats, setStats] = useState<StatsResponse | null>(null);
+  const [cities, setCities] = useState<City[]>([]);
+  const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
   useEffect(() => {
+    const stored = getStoredCitySlug();
+    if (stored) setSelectedCitySlug(stored);
+
+    getCities()
+      .then((res) => setCities(res.data))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
     async function loadData() {
       try {
+        const filters: any = { sort: "created_at_desc", per_page: 8 };
+        if (selectedCitySlug) filters.city_slug = selectedCitySlug;
+
         const [propsRes, statsData] = await Promise.all([
-          getProperties({ sort: "created_at_desc", per_page: 8 }),
+          getProperties(filters),
           getStats(),
         ]);
         setRecentProperties(propsRes.data);
@@ -32,22 +47,103 @@ export default function HomePage() {
       }
     }
     loadData();
-  }, []);
+  }, [selectedCitySlug]);
+
+  function handleCitySelect(slug: string) {
+    setStoredCitySlug(slug);
+    setSelectedCitySlug(slug);
+  }
 
   function handleSearch(term: string) {
-    const params = term ? `?search=${encodeURIComponent(term)}` : "";
+    const cityParam = selectedCitySlug ? `&city=${selectedCitySlug}` : "";
+    const params = term
+      ? `?search=${encodeURIComponent(term)}${cityParam}`
+      : selectedCitySlug
+        ? `?city=${selectedCitySlug}`
+        : "";
     router.push(`/imoveis${params}`);
   }
 
+  const selectedCity = cities.find((c) => c.slug === selectedCitySlug);
+  const heroTitle =
+    selectedCity && selectedCity.slug !== "ji-parana"
+      ? `Encontre o imóvel ideal em ${selectedCity.name}`
+      : "Encontre o imóvel ideal em Ji-Paraná";
+  const heroHighlight =
+    selectedCity && selectedCity.slug !== "ji-parana"
+      ? selectedCity.name
+      : "Ji-Paraná";
+
   return (
     <div>
+      {/* City Selection */}
+      {cities.length > 0 && (
+        <section className="border-b border-gray-100 bg-gray-50 py-8">
+          <div className="container-page">
+            <div className="text-center mb-6">
+              <h2 className="text-lg font-semibold text-gray-900">
+                Escolha a cidade
+              </h2>
+              <p className="text-sm text-gray-500 mt-1">
+                Selecione a cidade para ver os imóveis disponíveis
+              </p>
+            </div>
+            <div className="flex flex-wrap justify-center gap-4">
+              {cities.map((city) => (
+                <button
+                  key={city.slug}
+                  onClick={() => handleCitySelect(city.slug)}
+                  className={`group relative flex flex-col items-center rounded-2xl border-2 px-8 py-6 transition-all ${
+                    city.slug === selectedCitySlug
+                      ? "border-brand-600 bg-brand-50 shadow-md"
+                      : "border-gray-200 bg-white hover:border-brand-300 hover:shadow-sm"
+                  }`}
+                >
+                  <div
+                    className={`mb-3 flex h-14 w-14 items-center justify-center rounded-xl text-lg font-bold transition-colors ${
+                      city.slug === selectedCitySlug
+                        ? "bg-brand-600 text-white"
+                        : "bg-gray-100 text-gray-600 group-hover:bg-brand-100 group-hover:text-brand-700"
+                    }`}
+                  >
+                    {city.name
+                      .split(" ")
+                      .map((w) => w[0])
+                      .join("")
+                      .slice(0, 2)
+                      .toUpperCase()}
+                  </div>
+                  <span
+                    className={`text-base font-semibold ${
+                      city.slug === selectedCitySlug
+                        ? "text-brand-700"
+                        : "text-gray-900"
+                    }`}
+                  >
+                    {city.name}
+                  </span>
+                  <span className="text-xs text-gray-400">{city.state}</span>
+                  <Link
+                    href={`/imoveis?city=${city.slug}`}
+                    onClick={(e) => e.stopPropagation()}
+                    className="mt-3 text-xs font-medium text-brand-600 hover:text-brand-700"
+                  >
+                    Ver imóveis →
+                  </Link>
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
       {/* Hero Section */}
       <section className="bg-gradient-to-br from-gray-900 via-gray-800 to-brand-900">
         <div className="container-page py-16 sm:py-24">
           <div className="mx-auto max-w-2xl text-center">
             <h1 className="text-3xl font-extrabold text-white sm:text-4xl lg:text-5xl">
               Encontre o imóvel ideal em{" "}
-              <span className="text-brand-400">Ji-Paraná</span>
+              <span className="text-brand-400">{heroHighlight}</span>
             </h1>
             <p className="mt-4 text-base sm:text-lg text-gray-300">
               Imóveis de várias imobiliárias reunidos em um só lugar. Sua busca
@@ -62,7 +158,7 @@ export default function HomePage() {
             {/* Quick actions */}
             <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
               <Link
-                href="/imoveis?purpose=venda"
+                href={selectedCitySlug ? `/imoveis?purpose=venda&city=${selectedCitySlug}` : "/imoveis?purpose=venda"}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-8 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 border border-white/20"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -71,7 +167,7 @@ export default function HomePage() {
                 Comprar
               </Link>
               <Link
-                href="/imoveis?purpose=aluguel"
+                href={selectedCitySlug ? `/imoveis?purpose=aluguel&city=${selectedCitySlug}` : "/imoveis?purpose=aluguel"}
                 className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-8 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 border border-white/20"
               >
                 <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
@@ -187,7 +283,7 @@ export default function HomePage() {
             <p className="mt-4 text-sm sm:text-base text-gray-500 leading-relaxed">
               O <strong>Imóveis Ji-Paraná</strong> é um agregador de imóveis.
               Coletamos automaticamente os imóveis disponíveis nas principais
-              imobiliárias de Ji-Paraná e reunimos tudo em um só lugar para
+              imobiliárias da região e reunimos tudo em um só lugar para
               facilitar sua busca.
             </p>
 

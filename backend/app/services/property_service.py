@@ -6,12 +6,13 @@ from typing import Optional
 from uuid import UUID
 
 from sqlalchemy import func, or_
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, joinedload
 
 from app.models.property import Property, PropertyStatus, BusinessType, PropertyType
 from app.models.property_image import PropertyImage
 from app.models.property_raw import PropertyRaw
 from app.models.source import Source
+from app.models.city import City
 from app.schemas.property import PropertyFilterParams, PropertyListOut
 
 
@@ -34,7 +35,12 @@ def get_properties(
     Query properties with filters, sorting, and pagination.
     Returns (items, total_count).
     """
-    query = db.query(Property).filter(Property.status == PropertyStatus.ACTIVE)
+    query = (
+        db.query(Property)
+        .join(Property.source)
+        .outerjoin(Source.city)
+        .filter(Property.status == PropertyStatus.ACTIVE)
+    )
 
     # Apply filters — validate enum values to prevent SQLAlchemy ValueError
     if filters.business_type:
@@ -72,6 +78,10 @@ def get_properties(
         query = query.filter(Property.is_new == filters.is_new)
     if filters.source_id:
         query = query.filter(Property.source_id == filters.source_id)
+    if filters.city_id:
+        query = query.filter(Source.city_id == filters.city_id)
+    if filters.city_slug:
+        query = query.filter(City.slug == filters.city_slug)
     if filters.search:
         search_term = f"%{filters.search}%"
         query = query.filter(

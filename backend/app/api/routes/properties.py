@@ -22,6 +22,8 @@ from app.services.property_service import (
     get_stats,
 )
 from app.models.property import Property
+from app.models.source import Source
+from app.models.city import City
 
 router = APIRouter()
 
@@ -42,6 +44,8 @@ def list_properties(
     min_parking: Optional[int] = Query(None),
     is_new: Optional[bool] = Query(None),
     source_id: Optional[UUID] = Query(None),
+    city_id: Optional[UUID] = Query(None),
+    city_slug: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     ordering: str = Query("last_seen_at"),
     sort: Optional[str] = Query(None),
@@ -61,6 +65,8 @@ def list_properties(
         garage_spaces=garage_spaces if garage_spaces is not None else min_parking,
         is_new=is_new,
         source_id=source_id,
+        city_id=city_id,
+        city_slug=city_slug,
         search=search,
         # sort tem prioridade sobre ordering (era bug: `ordering or sort` ignorava sort)
         ordering=sort or ordering or "last_seen_at",
@@ -77,6 +83,11 @@ def list_properties(
         thumbnail = None
         if prop.images:
             thumbnail = prop.images[0].url
+        city_name = prop.city
+        city_slug_val = None
+        if prop.source and prop.source.city:
+            city_name = prop.source.city.name
+            city_slug_val = prop.source.city.slug
         results.append(
             PropertyListOut(
                 id=prop.id,
@@ -96,6 +107,8 @@ def list_properties(
                 built_area=prop.built_area,
                 status=prop.status.value if hasattr(prop.status, 'value') else prop.status,
                 is_new=prop.is_new,
+                city=city_name,
+                city_slug=city_slug_val,
                 first_seen_at=prop.first_seen_at,
                 last_seen_at=prop.last_seen_at,
                 thumbnail_url=thumbnail,
