@@ -252,11 +252,10 @@ class HabitareScraper(BaseScraper):
             property_type = title.split()[0] if title.split() else None
         raw['property_type'] = property_type
 
-        # Extract images
-        images = []
-        for img in sel.css('img::attr(src)').getall():
-            if 'imonovdados' in img or self.base_url in img:
-                images.append(img)
+        # Extract images from the gallery slider only (avoid related properties)
+        images = list(dict.fromkeys(
+            sel.css('div.slider-5 img::attr(src)').getall()
+        ))
         raw['images'] = images
 
         # Extract business type from URL
@@ -308,6 +307,9 @@ class HabitareScraper(BaseScraper):
                 bedrooms = extract_bedrooms(title) or extract_bedrooms(description)
 
             images = raw_data.get('images', [])
+            # Convert list of URL strings to list of dicts for _sync_images
+            if images and isinstance(images[0], str):
+                images = [{"url": url, "position": idx} for idx, url in enumerate(images)]
             city = 'Ji-Paraná'
 
             content_hash = compute_content_hash(

@@ -457,6 +457,8 @@ class PortoRealScraper(BaseScraper):
                 bedrooms = extract_bedrooms(title) or extract_bedrooms(description)
 
             images = raw_data.get("images", [])
+            if images and isinstance(images[0], str):
+                images = [{"url": url, "position": idx} for idx, url in enumerate(images)]
 
             content_hash = compute_content_hash(
                 price=price,

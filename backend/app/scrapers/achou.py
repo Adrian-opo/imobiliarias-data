@@ -228,13 +228,10 @@ class AchouScraper(BaseScraper):
 
         # --- Images ---
         images = []
-        img_elements = sel.css("img::attr(src), img::attr(data-src)").getall()
+        img_elements = sel.css("img.item-lista::attr(src), img.item-lista::attr(data-src)").getall()
         seen_urls = set()
         for src in img_elements:
             if src and len(src) > 10 and src not in seen_urls:
-                # Filter out logo and thumbnails
-                if "logo" in src.lower() or "thumb" in src.lower():
-                    continue
                 seen_urls.add(src)
                 if src.startswith("http"):
                     images.append(src)
@@ -321,6 +318,9 @@ class AchouScraper(BaseScraper):
             suites = raw_data.get("suites")
             
             images = raw_data.get("images", [])
+            # Convert list of URL strings to list of dicts for _sync_images
+            if images and isinstance(images[0], str):
+                images = [{"url": url, "position": idx} for idx, url in enumerate(images)]
             
             content_hash = compute_content_hash(
                 price=price,
