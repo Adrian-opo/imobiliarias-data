@@ -14,18 +14,66 @@ from app.schemas.property import (
     StatsOut,
     PropertyListOut,
     SourceSummaryOut,
+    FacetsOut,
+    NeighborhoodOut,
 )
 from app.services.property_service import (
     get_properties,
     get_property_by_id,
     get_sources,
     get_stats,
+    get_facets,
 )
 from app.models.property import Property
 from app.models.source import Source
 from app.models.city import City
 
 router = APIRouter()
+
+
+def _val(v):
+    return v.value if hasattr(v, "value") else v
+
+
+def _num(v):
+    return float(v) if v is not None and float(v) > 0 else None
+
+
+def _to_list_item(prop: Property) -> PropertyListOut:
+    images = sorted(prop.images or [], key=lambda i: i.position)
+    city_slug_val = None
+    if prop.source and prop.source.city and prop.source.city.name.lower() == (prop.city or "").lower():
+        city_slug_val = prop.source.city.slug
+    return PropertyListOut(
+        id=prop.id,
+        source_id=prop.source_id,
+        source_property_id=prop.source_property_id,
+        source_url=prop.source_url,
+        business_type=_val(prop.business_type),
+        property_type=_val(prop.property_type),
+        title=prop.title,
+        price=_num(prop.price),
+        condominium_fee=_num(prop.condominium_fee),
+        neighborhood=prop.neighborhood,
+        bedrooms=prop.bedrooms,
+        suites=prop.suites,
+        bathrooms=prop.bathrooms,
+        garage_spaces=prop.garage_spaces,
+        total_area=prop.total_area,
+        built_area=prop.built_area,
+        land_area=prop.land_area,
+        status=_val(prop.status),
+        is_new=prop.is_new,
+        # cidade real do imóvel (antes usava a cidade da imobiliária e imóveis de
+        # Ariquemes/Ouro Preto apareciam como Ji-Paraná)
+        city=prop.city or "",
+        city_slug=city_slug_val,
+        first_seen_at=prop.first_seen_at,
+        last_seen_at=prop.last_seen_at,
+        thumbnail_url=images[0].url if images else None,
+        images_count=len(images),
+        source=SourceSummaryOut.model_validate(prop.source) if prop.source else None,
+    )
 
 
 @router.get("/properties", response_model=PaginatedResponse)
@@ -38,6 +86,11 @@ def list_properties(
     min_price: Optional[float] = Query(None),
     max_price: Optional[float] = Query(None),
     min_area: Optional[float] = Query(None),
+    max_area: Optional[float] = Query(None),
+    bathrooms: Optional[int] = Query(None),
+    city: Optional[str] = Query(None),
+    with_price: Optional[bool] = Query(None),
+    with_photos: Optional[bool] = Query(None),
     bedrooms: Optional[int] = Query(None),
     garage_spaces: Optional[int] = Query(None),
     min_bedrooms: Optional[int] = Query(None),
@@ -47,7 +100,7 @@ def list_properties(
     city_id: Optional[UUID] = Query(None),
     city_slug: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    ordering: str = Query("last_seen_at"),
+    ordering: str = Query("relevance"),
     sort: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(30, ge=1, le=100),
@@ -61,6 +114,11 @@ def list_properties(
         min_price=min_price,
         max_price=max_price,
         min_area=min_area,
+        max_area=max_area,
+        bathrooms=bathrooms,
+        city=city,
+        with_price=with_price,
+        with_photos=with_photos,
         bedrooms=bedrooms if bedrooms is not None else min_bedrooms,
         garage_spaces=garage_spaces if garage_spaces is not None else min_parking,
         is_new=is_new,
@@ -69,52 +127,15 @@ def list_properties(
         city_slug=city_slug,
         search=search,
         # sort tem prioridade sobre ordering (era bug: `ordering or sort` ignorava sort)
-        ordering=sort or ordering or "last_seen_at",
+        ordering=sort or ordering or "relevance",
         page=page,
-        page_size=page_size or per_page or 30,
+        page_size=per_page or page_size or 30,
     )
     effective_page_size = filters.page_size
 
     items, total = get_properties(db, filters)
 
-    # Convert to list schema with thumbnail
-    results = []
-    for prop in items:
-        thumbnail = None
-        if prop.images:
-            thumbnail = prop.images[0].url
-        city_name = prop.city
-        city_slug_val = None
-        if prop.source and prop.source.city:
-            city_name = prop.source.city.name
-            city_slug_val = prop.source.city.slug
-        results.append(
-            PropertyListOut(
-                id=prop.id,
-                source_id=prop.source_id,
-                source_property_id=prop.source_property_id,
-                source_url=prop.source_url,
-                business_type=prop.business_type.value if hasattr(prop.business_type, 'value') else prop.business_type,
-                property_type=prop.property_type.value if hasattr(prop.property_type, 'value') else prop.property_type,
-                title=prop.title,
-                price=float(prop.price) if prop.price else None,
-                condominium_fee=float(prop.condominium_fee) if prop.condominium_fee else None,
-                neighborhood=prop.neighborhood,
-                bedrooms=prop.bedrooms,
-                bathrooms=prop.bathrooms,
-                garage_spaces=prop.garage_spaces,
-                total_area=prop.total_area,
-                built_area=prop.built_area,
-                status=prop.status.value if hasattr(prop.status, 'value') else prop.status,
-                is_new=prop.is_new,
-                city=city_name,
-                city_slug=city_slug_val,
-                first_seen_at=prop.first_seen_at,
-                last_seen_at=prop.last_seen_at,
-                thumbnail_url=thumbnail,
-                source=SourceSummaryOut.model_validate(prop.source) if prop.source else None,
-            )
-        )
+    results = [_to_list_item(prop) for prop in items]
 
     return PaginatedResponse(
         items=results,
@@ -141,7 +162,7 @@ def get_property(property_id: UUID, db: Session = Depends(get_db)):
         property_type=prop.property_type.value if hasattr(prop.property_type, 'value') else prop.property_type,
         title=prop.title,
         description=prop.description,
-        price=float(prop.price) if prop.price is not None else None,
+        price=_num(prop.price),
         condominium_fee=float(prop.condominium_fee) if prop.condominium_fee is not None else None,
         iptu=float(prop.iptu) if prop.iptu is not None else None,
         city=prop.city,
@@ -169,7 +190,7 @@ def get_property(property_id: UUID, db: Session = Depends(get_db)):
                 url=img.url,
                 position=img.position,
             )
-            for img in (prop.images or [])
+            for img in sorted(prop.images or [], key=lambda i: i.position)
         ],
         source=SourceSummaryOut(
             id=prop.source.id,
@@ -179,6 +200,38 @@ def get_property(property_id: UUID, db: Session = Depends(get_db)):
             is_active=prop.source.is_active,
         ) if prop.source else None,
     )
+
+
+@router.get("/facets", response_model=FacetsOut)
+def facets(
+    business_type: Optional[str] = Query(None),
+    property_type: Optional[str] = Query(None),
+    neighborhood: Optional[str] = Query(None),
+    city: Optional[str] = Query(None),
+    min_price: Optional[float] = Query(None),
+    max_price: Optional[float] = Query(None),
+    bedrooms: Optional[int] = Query(None),
+    source_id: Optional[UUID] = Query(None),
+    search: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    """Contagens por tipo/finalidade/bairro/cidade para montar os filtros."""
+    filters = PropertyFilterParams(
+        business_type=business_type, property_type=property_type, neighborhood=neighborhood,
+        city=city, min_price=min_price, max_price=max_price, bedrooms=bedrooms,
+        source_id=source_id, search=search,
+    )
+    return get_facets(db, filters)
+
+
+@router.get("/neighborhoods", response_model=list[NeighborhoodOut])
+def neighborhoods(
+    city: Optional[str] = Query(None),
+    business_type: Optional[str] = Query(None),
+    db: Session = Depends(get_db),
+):
+    filters = PropertyFilterParams(city=city, business_type=business_type)
+    return get_facets(db, filters)["neighborhoods"]
 
 
 @router.get("/sources", response_model=list[SourceOut])

@@ -75,6 +75,8 @@ class PropertyListOut(BaseModel):
     garage_spaces: Optional[int] = None
     total_area: Optional[float] = None
     built_area: Optional[float] = None
+    land_area: Optional[float] = None
+    suites: Optional[int] = None
     status: str
     is_new: bool
     city: str = "Ji-Paraná"
@@ -82,6 +84,7 @@ class PropertyListOut(BaseModel):
     first_seen_at: datetime
     last_seen_at: datetime
     thumbnail_url: Optional[str] = None
+    images_count: int = 0
     source: Optional[SourceSummaryOut] = None
 
     model_config = {"from_attributes": True}
@@ -94,8 +97,13 @@ class PropertyFilterParams(BaseModel):
     min_price: Optional[float] = None
     max_price: Optional[float] = None
     min_area: Optional[float] = None
+    max_area: Optional[float] = None
     bedrooms: Optional[int] = None
+    bathrooms: Optional[int] = None
     garage_spaces: Optional[int] = None
+    city: Optional[str] = None
+    with_price: Optional[bool] = None
+    with_photos: Optional[bool] = None
     is_new: Optional[bool] = None
     source_id: Optional[UUID] = None
     city_id: Optional[UUID] = None
@@ -121,8 +129,25 @@ class SourceOut(BaseModel):
     platform: str
     is_active: bool
     created_at: datetime
+    property_count: int = 0
+    last_scraped_at: Optional[datetime] = None
+    last_run_status: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class NeighborhoodOut(BaseModel):
+    name: str
+    count: int
+
+
+class FacetsOut(BaseModel):
+    types: dict[str, int]
+    business_types: dict[str, int]
+    cities: dict[str, int]
+    neighborhoods: list[NeighborhoodOut]
+    price_min: Optional[float] = None
+    price_max: Optional[float] = None
 
 
 class StatsOut(BaseModel):
@@ -134,6 +159,9 @@ class StatsOut(BaseModel):
     new_last_24h: int
     new_last_3d: int
     new_last_7_days: int
+    by_source: dict[str, int] = {}
+    with_price: int = 0
+    with_photos: int = 0
     updated_at: str
 
 

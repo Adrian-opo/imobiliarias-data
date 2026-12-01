@@ -17,5 +17,6 @@ class CityOut(BaseModel):
     state: str
     slug: str
     created_at: datetime
+    property_count: int = 0
 
     model_config = {"from_attributes": True}
