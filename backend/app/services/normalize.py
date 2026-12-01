@@ -4,6 +4,7 @@ Normalization helpers for property data.
 Parses raw text scraped from portals into structured values.
 """
 import re
+import unicodedata
 from typing import Optional
 
 
@@ -111,8 +112,15 @@ def normalize_property_type(text: Optional[str]) -> str:
 
     mapping = {
         'casa': 'casa',
+        'residência': 'casa',
+        'residencia': 'casa',
         'apartamento': 'apartamento',
         'apto': 'apartamento',
+        'kitnet': 'apartamento',
+        'kitinete': 'apartamento',
+        'flat': 'apartamento',
+        'cobertura': 'apartamento',
+        'studio': 'apartamento',
         'terreno': 'terreno',
         'lote': 'terreno',
         'loteamento': 'terreno',
@@ -120,7 +128,17 @@ def normalize_property_type(text: Optional[str]) -> str:
         'comercial': 'comercial',
         'ponto comercial': 'comercial',
         'loja': 'comercial',
+        'salão': 'comercial',
+        'salao': 'comercial',
+        'prédio': 'comercial',
+        'predio': 'comercial',
+        'imóvel comercial': 'comercial',
+        'comércio': 'comercial',
+        'comercio': 'comercial',
+        'ponto': 'comercial',
         'sala': 'sala',
+        'escritório': 'sala',
+        'escritorio': 'sala',
         'barracão': 'barracao',
         'barracao': 'barracao',
         'galpão': 'barracao',
@@ -130,16 +148,55 @@ def normalize_property_type(text: Optional[str]) -> str:
         'sítio': 'sitio',
         'sitio': 'sitio',
         'fazenda': 'fazenda',
+        'área rural': 'chacara',
+        'area rural': 'chacara',
+        'rural': 'chacara',
+        'gleba': 'chacara',
     }
-    # Strategy 1: full text contains keyword
-    for key, val in sorted(mapping.items(), key=lambda x: -len(x[0])):
-        if key in text:
-            return val
+    # Strategy 1: keyword que aparece primeiro no texto (empate: a mais longa).
+    # Ex.: "Apartamento no bairro Casa Preta" -> apartamento; "Fazenda em área rural" -> fazenda.
+    best = None
+    for key, val in mapping.items():
+        m = re.search(r'(?<![a-zà-ÿ])' + re.escape(key), text)
+        if m:
+            cand = (m.start(), -len(key), val)
+            if best is None or cand < best:
+                best = cand
+    if best:
+        return best[2]
     # Strategy 2: first word matches a keyword
     first_word = text.split()[0] if text.split() else ''
     if first_word in mapping:
         return mapping[first_word]
     return 'outro'
+
+
+# Palavras que chegam sem acento quando o bairro vem de slug de URL
+# ("nova-brasilia", "jardim-aurelio-bernardi"). Aplicado palavra a palavra.
+_ACCENT_WORDS = {
+    "sao": "São", "brasilia": "Brasília", "aurelio": "Aurélio", "urupa": "Urupá", "jotao": "Jotão",
+    "teixeirao": "Teixeirão", "cristovao": "Cristóvão", "bras": "Brás", "joao": "João", "jose": "José",
+    "fatima": "Fátima", "area": "Área", "parana": "Paraná", "esperanca": "Esperança",
+    "conceicao": "Conceição", "vitoria": "Vitória", "acai": "Açaí", "rondonia": "Rondônia",
+    "uniao": "União", "valparaiso": "Valparaíso", "milao": "Milão", "antonio": "Antônio",
+    "sebastiao": "Sebastião", "amazonia": "Amazônia", "juscelino": "Juscelino", "chacaras": "Chácaras",
+    "chacara": "Chácara", "sitio": "Sítio", "paraiso": "Paraíso", "residencia": "Residência",
+    "jardins": "Jardins", "ipes": "Ipês", "ipe": "Ipê", "orquideas": "Orquídeas", "araras": "Araras",
+    "ouro": "Ouro", "triangulo": "Triângulo", "pioneiros": "Pioneiros", "aguas": "Águas",
+    "lirio": "Lírio", "cerejeiras": "Cerejeiras", "itapua": "Itapuã", "jequitiba": "Jequitibá",
+}
+
+
+def strip_accents(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
+
+
+def neighborhood_key(text: str) -> str:
+    """Chave para agrupar variações do mesmo bairro (acentos, caixa, hífens)."""
+    t = strip_accents(text or "").lower().replace("-", " ")
+    t = re.sub(r"\bji\s*parana\b", "", t)
+    t = re.sub(r"\s+", " ", t).strip()
+    return re.sub(r"\s+(de|do|da)$", "", t)
 
 
 def normalize_neighborhood(text: Optional[str]) -> Optional[str]:
@@ -172,12 +229,21 @@ def normalize_neighborhood(text: Optional[str]) -> Optional[str]:
     words = text.split()
     lower_words = {"de", "da", "do", "das", "dos", "em", "na", "no", "nas", "nos", "e", "a", "o"}
     result = []
+    roman = {"i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x", "br", "ro"}
     for i, w in enumerate(words):
+        if w.lower() in roman and i > 0:
+            result.append(w.upper())
+            continue
+        if w.lower() in _ACCENT_WORDS:
+            result.append(_ACCENT_WORDS[w.lower()])
+            continue
         if i == 0 or w.lower() not in lower_words:
             result.append(w[0].upper() + w[1:].lower() if len(w) > 1 else w.upper())
         else:
             result.append(w.lower())
-    return " ".join(result)
+    out = " ".join(result)
+    out = re.sub(r"\bJi[\s-]+Paran[aá]\b", "Ji-Paraná", out, flags=re.I)
+    return out
 
 
 def extract_bedrooms(text: Optional[str]) -> Optional[int]:
@@ -217,3 +283,197 @@ def compute_content_hash(
         bedrooms, bathrooms, garage_spaces, total_area,
     ])
     return hashlib.sha256(raw.encode('utf-8')).hexdigest()
+
+
+def parse_int(value) -> Optional[int]:
+    """Converte '3', 3, 3.0, '3 quartos' em int; 0/negativos/vazios viram None."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        iv = int(value)
+        return iv if iv > 0 else None
+    m = re.search(r'\d+', str(value))
+    if not m:
+        return None
+    iv = int(m.group(0))
+    return iv if iv > 0 else None
+
+
+def parse_float(value) -> Optional[float]:
+    """Converte números/strings ('1.234,56', '300.00', 'R$ 1.200') em float > 0."""
+    if value is None or isinstance(value, bool):
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if value > 0 else None
+    v = normalize_price(str(value))
+    return v if v and v > 0 else None
+
+
+def parse_area(value) -> Optional[float]:
+    """Área em m²: aceita '300,00 m²', '1.200 m²', 300. Retorna None se 0."""
+    if value is None:
+        return None
+    if isinstance(value, (int, float)):
+        return float(value) if value > 0 else None
+    text = str(value).strip()
+    m = re.search(r'(\d{1,3}(?:\.\d{3})+(?:,\d+)?|\d+(?:[.,]\d+)?)', text)
+    if not m:
+        return None
+    num = m.group(1)
+    if re.fullmatch(r'\d{1,3}(?:\.\d{3})+(?:,\d+)?', num):
+        num = num.replace('.', '').replace(',', '.')
+    else:
+        num = num.replace(',', '.')
+    try:
+        val = float(num)
+    except ValueError:
+        return None
+    return val if val > 0 else None
+
+
+def normalize_city(text: Optional[str]) -> Optional[str]:
+    """Normaliza nomes de cidade comuns da região ('JI PARANA', 'ji-parana-ro' -> 'Ji-Paraná')."""
+    if not text:
+        return None
+    t = clean_text(text) or ''
+    t = re.sub(r'\s*[/-]\s*RO\s*$', '', t, flags=re.IGNORECASE).strip()
+    import unicodedata
+    key = unicodedata.normalize('NFD', t.lower())
+    key = ''.join(c for c in key if unicodedata.category(c) != 'Mn')
+    key = re.sub(r'[^a-z]+', ' ', key).strip()
+    known = {
+        'ji parana': 'Ji-Paraná',
+        'ouro preto do oeste': 'Ouro Preto do Oeste',
+        'presidente medici': 'Presidente Médici',
+        'ariquemes': 'Ariquemes',
+        'cacoal': 'Cacoal',
+        'porto velho': 'Porto Velho',
+        'vilhena': 'Vilhena',
+        'jaru': 'Jaru',
+        'alvorada do oeste': 'Alvorada do Oeste',
+        'alvorada doeste': 'Alvorada do Oeste',
+        'ouro preto doeste': 'Ouro Preto do Oeste',
+        'urupa': 'Urupá',
+        'teixeiropolis': 'Teixeirópolis',
+        'vale do paraiso': 'Vale do Paraíso',
+        'ministro andreazza': 'Ministro Andreazza',
+        'rolim de moura': 'Rolim de Moura',
+        'pimenta bueno': 'Pimenta Bueno',
+    }
+    if key in known:
+        return known[key]
+    return ' '.join(w.capitalize() if w.lower() not in {'de', 'do', 'da'} else w.lower() for w in t.split()) or None
+
+
+def make_property(
+    *,
+    source_property_id: str,
+    source_url: str,
+    business_type: Optional[str],
+    property_type: Optional[str],
+    title: Optional[str] = None,
+    description: Optional[str] = None,
+    price=None,
+    condominium_fee=None,
+    iptu=None,
+    city: Optional[str] = None,
+    state: str = 'RO',
+    neighborhood: Optional[str] = None,
+    address_text: Optional[str] = None,
+    bedrooms=None,
+    suites=None,
+    bathrooms=None,
+    garage_spaces=None,
+    total_area=None,
+    built_area=None,
+    land_area=None,
+    latitude=None,
+    longitude=None,
+    images: Optional[list] = None,
+) -> Optional[dict]:
+    """
+    Monta o dicionário normalizado padrão (o mesmo que `upsert_property` recebe),
+    limpando tipos, deduplicando imagens e calculando o content_hash.
+    Retorna None se faltar o mínimo (id, url, finalidade).
+    """
+    if not source_property_id or not source_url or business_type not in ('sale', 'rent'):
+        return None
+    ptype = property_type if property_type in {
+        'casa', 'apartamento', 'terreno', 'sobrado', 'comercial', 'sala',
+        'barracao', 'chacara', 'sitio', 'fazenda', 'outro'
+    } else normalize_property_type(property_type)
+
+    seen: set[str] = set()
+    imgs: list[dict] = []
+    for img in images or []:
+        url = img.get('url') if isinstance(img, dict) else img
+        if not url or not isinstance(url, str) or not url.startswith('http') or url in seen:
+            continue
+        seen.add(url)
+        imgs.append({'url': url, 'position': len(imgs)})
+
+    price_v = parse_float(price)
+    total = parse_area(total_area)
+    built = parse_area(built_area)
+    land = parse_area(land_area)
+    beds = parse_int(bedrooms)
+    baths = parse_int(bathrooms)
+    garage = parse_int(garage_spaces)
+    title_c = clean_text(title)
+    desc = description.strip() if isinstance(description, str) and description.strip() else None
+    hood = normalize_neighborhood(neighborhood) if neighborhood else None
+
+    return {
+        'source_property_id': str(source_property_id),
+        'source_url': source_url,
+        'business_type': business_type,
+        'property_type': ptype,
+        'title': title_c[:500] if title_c else None,
+        'description': desc,
+        'price': price_v,
+        'condominium_fee': parse_float(condominium_fee),
+        'iptu': parse_float(iptu),
+        'city': normalize_city(city) or 'Ji-Paraná',
+        'state': (state or 'RO')[:2].upper(),
+        'neighborhood': hood,
+        'address_text': clean_text(address_text),
+        'bedrooms': beds,
+        'suites': parse_int(suites),
+        'bathrooms': baths,
+        'garage_spaces': garage,
+        'total_area': total or built or land,
+        'built_area': built,
+        'land_area': land,
+        'latitude': latitude if isinstance(latitude, (int, float)) and latitude else None,
+        'longitude': longitude if isinstance(longitude, (int, float)) and longitude else None,
+        'published_at_source': None,
+        'images': imgs,
+        'content_hash': compute_content_hash(
+            price=price_v, title=title_c, description=desc, neighborhood=hood,
+            bedrooms=beds, bathrooms=baths, garage_spaces=garage, total_area=total or built or land,
+        ),
+    }
+
+
+_SMALL_WORDS = {"a", "à", "ao", "as", "às", "com", "da", "das", "de", "do", "dos", "e", "em",
+                "na", "nas", "no", "nos", "o", "os", "ou", "para", "por", "sem", "um", "uma"}
+
+
+def smart_title(text: Optional[str]) -> Optional[str]:
+    """'CASA À VENDA NO BAIRRO URUPÁ, JI-PARANÁ' -> 'Casa à Venda no Bairro Urupá, Ji-Paraná'.
+    Só altera textos totalmente em maiúsculas (ou minúsculas)."""
+    text = clean_text(text)
+    if not text:
+        return text
+    letters = [c for c in text if c.isalpha()]
+    if letters and not (all(c.isupper() for c in letters) or all(c.islower() for c in letters)):
+        return text
+    words = []
+    for i, w in enumerate(text.lower().split(" ")):
+        if i > 0 and w in _SMALL_WORDS:
+            words.append(w)
+        elif w.strip(",.;:-–!?()") in {"ii", "iii", "iv", "vi", "ro", "br", "apto"} and i > 0:
+            words.append(w.upper() if w.strip(",.;:-–!?()") != "apto" else w.capitalize())
+        else:
+            words.append("-".join(p[:1].upper() + p[1:] for p in w.split("-")))
+    return " ".join(words)

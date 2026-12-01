@@ -41,6 +41,7 @@ class ScrapeRun(Base):
     properties_found: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     properties_new: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     properties_updated: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    properties_removed: Mapped[int] = mapped_column(Integer, default=0, nullable=False, server_default="0")
     error_log: Mapped[Optional[dict]] = mapped_column(JSON, nullable=True)
 
     source = relationship("Source", back_populates="scrape_runs")

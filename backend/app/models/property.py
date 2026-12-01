@@ -87,6 +87,9 @@ class Property(Base):
     built_area: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
     land_area: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
 
+    latitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+    longitude: Mapped[Optional[float]] = mapped_column(Float, nullable=True)
+
     status: Mapped[PropertyStatus] = mapped_column(
         SAEnum(PropertyStatus, create_constraint=False, validate_strings=True, values_callable=lambda x: [e.value for e in x]),
         default=PropertyStatus.ACTIVE, nullable=False,
@@ -130,6 +133,8 @@ class Property(Base):
         Index("idx_property_status", "status"),
         Index("idx_property_neighborhood", "neighborhood"),
         Index("idx_property_business_type", "business_type"),
+        Index("idx_property_city", "city"),
+        Index("idx_property_price", "price"),
     )
 
     def __repr__(self):
