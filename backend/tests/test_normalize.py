@@ -215,3 +215,12 @@ class TestComputeContentHash:
         h = compute_content_hash(None, None, None, None, None, None, None, None)
         assert isinstance(h, str)
         assert len(h) == 64
+
+
+def test_neighborhood_accents_and_key():
+    from app.services.normalize import neighborhood_key, normalize_neighborhood
+    assert normalize_neighborhood("Nova Brasilia") == "Nova Brasília"
+    assert normalize_neighborhood("JARDIM AURELIO BERNARDI") == "Jardim Aurélio Bernardi"
+    assert normalize_neighborhood("Orleans Ji Parana II") == "Orleans Ji-Paraná II"
+    assert neighborhood_key("Nova Brasília") == neighborhood_key("NOVA BRASILIA")
+    assert neighborhood_key("Área Rural de Ji Parana") == neighborhood_key("Area Rural")
