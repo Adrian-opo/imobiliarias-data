@@ -1,115 +1,27 @@
-"use client";
+import { ChevronLeft, ChevronRight } from "./Icons";
 
-interface PaginationProps {
-  currentPage: number;
-  lastPage: number;
-  total: number;
-  onPageChange: (page: number) => void;
-}
-
-export default function Pagination({
-  currentPage,
-  lastPage,
-  total,
-  onPageChange,
-}: PaginationProps) {
-  if (lastPage <= 1) return null;
-
-  function getPages(): (number | "...")[] {
-    const pages: (number | "...")[] = [];
-    const delta = 1;
-
-    if (lastPage <= 7) {
-      for (let i = 1; i <= lastPage; i++) pages.push(i);
-      return pages;
-    }
-
-    pages.push(1);
-
-    if (currentPage > delta + 2) pages.push("...");
-
-    const start = Math.max(2, currentPage - delta);
-    const end = Math.min(lastPage - 1, currentPage + delta);
-
-    for (let i = start; i <= end; i++) pages.push(i);
-
-    if (currentPage < lastPage - delta - 1) pages.push("...");
-
-    pages.push(lastPage);
-
-    return pages;
-  }
-
-  const pages = getPages();
-
+export default function Pagination({ page, totalPages, onChange }: { page: number; totalPages: number; onChange: (p: number) => void }) {
+  if (totalPages <= 1) return null;
+  const pages: (number | "…")[] = [];
+  const add = (n: number) => { if (!pages.includes(n)) pages.push(n); };
+  add(1);
+  if (page > 3) pages.push("…");
+  for (let n = Math.max(2, page - 1); n <= Math.min(totalPages - 1, page + 1); n++) add(n);
+  if (page < totalPages - 2) pages.push("…");
+  add(totalPages);
+  const btn = "grid h-10 min-w-10 place-items-center rounded-xl px-3 text-sm font-semibold transition";
   return (
-    <div className="flex flex-col items-center gap-3 py-8">
-      <p className="text-sm text-gray-500">
-        {total} imóvel{total !== 1 ? "is" : ""} encontrado{total !== 1 ? "s" : ""}
-      </p>
-      <div className="flex items-center gap-1">
-        <button
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage <= 1}
-          className="btn-ghost disabled:opacity-30 disabled:cursor-not-allowed"
-          aria-label="Página anterior"
-        >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M15 19l-7-7 7-7"
-            />
-          </svg>
-        </button>
-
-        {pages.map((page, i) =>
-          page === "..." ? (
-            <span key={`ellipsis-${i}`} className="px-2 text-gray-400">
-              ...
-            </span>
-          ) : (
-            <button
-              key={page}
-              onClick={() => onPageChange(page)}
-              className={`inline-flex h-9 w-9 items-center justify-center rounded-lg text-sm font-medium transition-colors ${
-                page === currentPage
-                  ? "bg-brand-600 text-white"
-                  : "text-gray-600 hover:bg-gray-100"
-              }`}
-            >
-              {page}
-            </button>
-          )
-        )}
-
-        <button
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage >= lastPage}
-          className="btn-ghost disabled:opacity-30 disabled:cursor-not-allowed"
-          aria-label="Próxima página"
-        >
-          <svg
-            className="h-5 w-5"
-            fill="none"
-            stroke="currentColor"
-            viewBox="0 0 24 24"
-          >
-            <path
-              strokeLinecap="round"
-              strokeLinejoin="round"
-              strokeWidth={2}
-              d="M9 5l7 7-7 7"
-            />
-          </svg>
-        </button>
-      </div>
-    </div>
+    <nav className="mt-10 flex items-center justify-center gap-1.5" aria-label="Paginação">
+      <button className={`${btn} text-slate-600 hover:bg-slate-100 disabled:opacity-40`} disabled={page <= 1}
+        onClick={() => onChange(page - 1)} aria-label="Página anterior"><ChevronLeft /></button>
+      {pages.map((n, i) => n === "…" ? (
+        <span key={`e${i}`} className="px-1 text-slate-400">…</span>
+      ) : (
+        <button key={n} onClick={() => onChange(n)}
+          className={`${btn} ${n === page ? "bg-slate-900 text-white" : "text-slate-700 hover:bg-slate-100"}`}>{n}</button>
+      ))}
+      <button className={`${btn} text-slate-600 hover:bg-slate-100 disabled:opacity-40`} disabled={page >= totalPages}
+        onClick={() => onChange(page + 1)} aria-label="Próxima página"><ChevronRight /></button>
+    </nav>
   );
 }

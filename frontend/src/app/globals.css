@@ -74,3 +74,9 @@
     @apply animate-pulse rounded bg-gray-200;
   }
 }
+
+@layer components {
+  .input {
+    @apply block w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm text-slate-800 shadow-sm outline-none transition placeholder:text-slate-400 focus:border-brand-500 focus:ring-2 focus:ring-brand-500/20;
+  }
+}

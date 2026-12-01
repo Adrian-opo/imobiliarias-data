@@ -1,224 +1,63 @@
 "use client";
 
 import Link from "next/link";
-import { useState, useEffect } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
-import CitySelector, {
-  getStoredCitySlug,
-  setStoredCitySlug,
-} from "./CitySelector";
-import { getCities } from "@/services/api";
-import type { City } from "@/types";
+import { usePathname, useSearchParams } from "next/navigation";
+import { Suspense, useState } from "react";
+import { CloseIcon, FilterIcon, HomeIcon } from "./Icons";
+
+const NAV = [
+  { href: "/imoveis?business_type=sale", label: "Comprar", match: (p: string, q: string) => p === "/imoveis" && q.includes("business_type=sale") },
+  { href: "/imoveis?business_type=rent", label: "Alugar", match: (p: string, q: string) => p === "/imoveis" && q.includes("business_type=rent") },
+  { href: "/imoveis?ordering=newest", label: "Novidades", match: (p: string, q: string) => p === "/imoveis" && q.includes("ordering=newest") },
+  { href: "/imobiliarias", label: "Imobiliárias", match: (p: string) => p.startsWith("/imobiliarias") },
+  { href: "/como-funciona", label: "Como funciona", match: (p: string) => p.startsWith("/como-funciona") },
+];
+
+function NavLinks({ onClick }: { onClick?: () => void }) {
+  const pathname = usePathname();
+  const q = useSearchParams().toString();
+  return (
+    <>
+      {NAV.map((n) => {
+        const active = n.match(pathname, q);
+        return (
+          <Link key={n.href} href={n.href} onClick={onClick}
+            className={`rounded-full px-3.5 py-2 text-sm font-medium transition ${
+              active ? "bg-brand-50 text-brand-700" : "text-slate-600 hover:bg-slate-100 hover:text-slate-900"}`}>
+            {n.label}
+          </Link>
+        );
+      })}
+    </>
+  );
+}
 
 export default function Header() {
-  const [mobileOpen, setMobileOpen] = useState(false);
-  const [searchTerm, setSearchTerm] = useState("");
-  const [cities, setCities] = useState<City[]>([]);
-  const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(null);
-  const router = useRouter();
-
-  useEffect(() => {
-    const stored = getStoredCitySlug();
-    if (stored) setSelectedCitySlug(stored);
-
-    getCities()
-      .then((res) => setCities(res.data))
-      .catch(() => {});
-  }, []);
-
-  function handleSearch(e: React.FormEvent) {
-    e.preventDefault();
-    const cityParam = selectedCitySlug ? `&city=${selectedCitySlug}` : "";
-    if (searchTerm.trim()) {
-      router.push(
-        `/imoveis?search=${encodeURIComponent(searchTerm.trim())}${cityParam}`
-      );
-    } else {
-      router.push(`/imoveis${selectedCitySlug ? `?city=${selectedCitySlug}` : ""}`);
-    }
-    setSearchTerm("");
-  }
-
-  function handleCityChange(slug: string) {
-    setSelectedCitySlug(slug);
-    setStoredCitySlug(slug);
-  }
-
-  const selectedCity = cities.find((c) => c.slug === selectedCitySlug);
-  const logoText = selectedCity && selectedCity.slug !== "ji-parana"
-    ? `Imóveis ${selectedCity.name}`
-    : "Imóveis Ji-Paraná";
-  const logoAbbr = selectedCity && selectedCity.slug !== "ji-parana"
-    ? selectedCity.name.split(" ").map(w => w[0]).join("").slice(0, 2).toUpperCase()
-    : "JP";
-
+  const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-50 border-b border-gray-200 bg-white/95 backdrop-blur supports-[backdrop-filter]:bg-white/80">
-      <div className="container-page">
-        <div className="flex h-16 items-center justify-between gap-4">
-          {/* Logo */}
-          <Link href="/" className="flex items-center gap-2 shrink-0">
-            <div className="flex h-9 w-9 items-center justify-center rounded-lg bg-brand-600 text-white text-sm font-bold">
-              {logoAbbr}
-            </div>
-            <div className="hidden sm:block">
-              <span className="text-lg font-bold text-gray-900">
-                {logoText}
-              </span>
-            </div>
-          </Link>
-
-          {/* City Selector */}
-          {cities.length > 0 && (
-            <div className="hidden sm:block">
-              <CitySelector
-                cities={cities}
-                currentSlug={selectedCitySlug}
-                onCityChange={handleCityChange}
-              />
-            </div>
-          )}
-
-          {/* Search - Desktop */}
-          <form
-            onSubmit={handleSearch}
-            className="hidden md:flex flex-1 max-w-md"
-          >
-            <div className="relative w-full">
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar por bairro, endereço..."
-                className="input-field pr-10"
-              />
-              <button
-                type="submit"
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-gray-400 hover:text-gray-600"
-                aria-label="Buscar"
-              >
-                <svg
-                  className="h-5 w-5"
-                  fill="none"
-                  stroke="currentColor"
-                  viewBox="0 0 24 24"
-                >
-                  <path
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    strokeWidth={2}
-                    d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z"
-                  />
-                </svg>
-              </button>
-            </div>
-          </form>
-
-          {/* Nav links */}
-          <nav className="hidden md:flex items-center gap-1">
-            <Link href="/" className="btn-ghost text-sm">
-              Início
-            </Link>
-            <Link
-              href={selectedCitySlug ? `/imoveis?city=${selectedCitySlug}` : "/imoveis"}
-              className="btn-ghost text-sm"
-            >
-              Imóveis
-            </Link>
-            <Link href="/novos" className="btn-ghost text-sm">
-              Novos
-            </Link>
-            <Link href="/como-funciona" className="btn-ghost text-sm">
-              Como funciona
-            </Link>
-          </nav>
-
-          {/* Mobile menu button */}
-          <button
-            onClick={() => setMobileOpen(!mobileOpen)}
-            className="md:hidden rounded-lg p-2 text-gray-600 hover:bg-gray-100"
-            aria-label="Abrir menu"
-          >
-            <svg
-              className="h-6 w-6"
-              fill="none"
-              stroke="currentColor"
-              viewBox="0 0 24 24"
-            >
-              {mobileOpen ? (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M6 18L18 6M6 6l12 12"
-                />
-              ) : (
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth={2}
-                  d="M4 6h16M4 12h16M4 18h16"
-                />
-              )}
-            </svg>
-          </button>
-        </div>
+    <header className="sticky top-0 z-40 border-b border-slate-200/70 bg-white/85 backdrop-blur">
+      <div className="container-page flex h-16 items-center justify-between gap-4">
+        <Link href="/" className="flex items-center gap-2.5">
+          <span className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-brand-500 to-emerald-700 text-white shadow-sm">
+            <HomeIcon className="h-5 w-5" />
+          </span>
+          <span className="leading-tight">
+            <span className="block text-[15px] font-bold tracking-tight text-slate-900">Imóveis Ji-Paraná</span>
+            <span className="block text-[11px] font-medium text-slate-500">todas as imobiliárias num só lugar</span>
+          </span>
+        </Link>
+        <nav className="hidden items-center gap-1 md:flex">
+          <Suspense fallback={null}><NavLinks /></Suspense>
+        </nav>
+        <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setOpen(!open)}
+          aria-label="Abrir menu">
+          {open ? <CloseIcon className="h-6 w-6" /> : <FilterIcon className="h-6 w-6" />}
+        </button>
       </div>
-
-      {/* Mobile menu */}
-      {mobileOpen && (
-        <div className="border-t border-gray-200 md:hidden">
-          <div className="container-page py-4 space-y-3">
-            {/* City selector - mobile */}
-            {cities.length > 0 && (
-              <CitySelector
-                cities={cities}
-                currentSlug={selectedCitySlug}
-                onCityChange={handleCityChange}
-              />
-            )}
-
-            <form onSubmit={handleSearch}>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(e) => setSearchTerm(e.target.value)}
-                placeholder="Buscar por bairro, endereço..."
-                className="input-field"
-              />
-            </form>
-            <nav className="flex flex-col gap-1">
-              <Link
-                href="/"
-                className="btn-ghost justify-start"
-                onClick={() => setMobileOpen(false)}
-              >
-                Início
-              </Link>
-              <Link
-                href={selectedCitySlug ? `/imoveis?city=${selectedCitySlug}` : "/imoveis"}
-                className="btn-ghost justify-start"
-                onClick={() => setMobileOpen(false)}
-              >
-                Imóveis
-              </Link>
-              <Link
-                href="/novos"
-                className="btn-ghost justify-start"
-                onClick={() => setMobileOpen(false)}
-              >
-                Novos
-              </Link>
-              <Link
-                href="/como-funciona"
-                className="btn-ghost justify-start"
-                onClick={() => setMobileOpen(false)}
-              >
-                Como funciona
-              </Link>
-            </nav>
-          </div>
-        </div>
+      {open && (
+        <nav className="container-page flex flex-col gap-1 border-t border-slate-100 pb-4 pt-2 md:hidden">
+          <Suspense fallback={null}><NavLinks onClick={() => setOpen(false)} /></Suspense>
+        </nav>
       )}
     </header>
   );

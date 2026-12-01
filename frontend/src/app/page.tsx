@@ -1,345 +1,155 @@
 "use client";
 
-import { useEffect, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import SearchBar from "@/components/SearchBar";
-import PropertyCard from "@/components/PropertyCard";
-import LoadingSpinner from "@/components/LoadingSpinner";
-import { getProperties, getStats, getCities } from "@/services/api";
-import { getStoredCitySlug, setStoredCitySlug } from "@/components/CitySelector";
-import type { Property, StatsResponse, City } from "@/types";
+import { useEffect, useState } from "react";
+import type { PropertyListItem, Source, Stats } from "@/types";
+import { TYPE_LABELS, api, hostOf, timeAgo } from "@/services/api";
+import PropertyCard, { PropertyCardSkeleton } from "@/components/PropertyCard";
+import { BuildingIcon, SearchIcon, SparkIcon } from "@/components/Icons";
 
 export default function HomePage() {
   const router = useRouter();
-  const [recentProperties, setRecentProperties] = useState<Property[]>([]);
-  const [stats, setStats] = useState<StatsResponse | null>(null);
-  const [cities, setCities] = useState<City[]>([]);
-  const [selectedCitySlug, setSelectedCitySlug] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(false);
+  const [stats, setStats] = useState<Stats | null>(null);
+  const [latest, setLatest] = useState<PropertyListItem[] | null>(null);
+  const [sources, setSources] = useState<Source[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const [business, setBusiness] = useState<"sale" | "rent">("sale");
+  const [type, setType] = useState("");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
-    const stored = getStoredCitySlug();
-    if (stored) setSelectedCitySlug(stored);
-
-    getCities()
-      .then((res) => setCities(res.data))
-      .catch(() => {});
+    api.stats().then(setStats).catch((e) => setError(e.message));
+    api.properties({ ordering: "relevance", with_photos: "true", with_price: "true", is_new: "true" }, 8).then((r) => setLatest(r.items)).catch(() => setLatest([]));
+    api.sources().then(setSources).catch(() => undefined);
   }, []);
 
-  useEffect(() => {
-    async function loadData() {
-      try {
-        const filters: any = { sort: "created_at_desc", per_page: 8 };
-        if (selectedCitySlug) filters.city_slug = selectedCitySlug;
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    const params = new URLSearchParams({ business_type: business });
+    if (type) params.set("property_type", type);
+    if (query.trim()) params.set("search", query.trim());
+    router.push(`/imoveis?${params}`);
+  };
 
-        const [propsRes, statsData] = await Promise.all([
-          getProperties(filters),
-          getStats(),
-        ]);
-        setRecentProperties(propsRes.data);
-        setStats(statsData);
-      } catch {
-        setError(true);
-      } finally {
-        setLoading(false);
-      }
-    }
-    loadData();
-  }, [selectedCitySlug]);
-
-  function handleCitySelect(slug: string) {
-    setStoredCitySlug(slug);
-    setSelectedCitySlug(slug);
-  }
-
-  function handleSearch(term: string) {
-    const cityParam = selectedCitySlug ? `&city=${selectedCitySlug}` : "";
-    const params = term
-      ? `?search=${encodeURIComponent(term)}${cityParam}`
-      : selectedCitySlug
-        ? `?city=${selectedCitySlug}`
-        : "";
-    router.push(`/imoveis${params}`);
-  }
-
-  const selectedCity = cities.find((c) => c.slug === selectedCitySlug);
-  const heroTitle =
-    selectedCity && selectedCity.slug !== "ji-parana"
-      ? `Encontre o imóvel ideal em ${selectedCity.name}`
-      : "Encontre o imóvel ideal em Ji-Paraná";
-  const heroHighlight =
-    selectedCity && selectedCity.slug !== "ji-parana"
-      ? selectedCity.name
-      : "Ji-Paraná";
+  const activeSources = sources.filter((s) => s.is_active && s.property_count > 0).sort((a, b) => b.property_count - a.property_count);
+  const types = Object.entries(stats?.by_type || {}).filter(([k]) => k !== "outro").sort((a, b) => b[1] - a[1]).slice(0, 8);
 
   return (
-    <div>
-      {/* City Selection */}
-      {cities.length > 0 && (
-        <section className="border-b border-gray-100 bg-gray-50 py-8">
-          <div className="container-page">
-            <div className="text-center mb-6">
-              <h2 className="text-lg font-semibold text-gray-900">
-                Escolha a cidade
-              </h2>
-              <p className="text-sm text-gray-500 mt-1">
-                Selecione a cidade para ver os imóveis disponíveis
-              </p>
+    <>
+      {/* HERO */}
+      <section className="relative overflow-hidden bg-slate-950">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(16,185,129,.35),transparent_55%),radial-gradient(ellipse_at_bottom_left,rgba(59,130,246,.25),transparent_50%)]" />
+        <div className="container-page relative py-16 md:py-24">
+          <p className="mb-4 inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1 text-xs font-medium text-emerald-200">
+            <SparkIcon className="h-3.5 w-3.5" />
+            {stats ? `${stats.new_last_24h} imóveis novos nas últimas 24h` : "Atualizado várias vezes por dia"}
+          </p>
+          <h1 className="max-w-3xl text-4xl font-extrabold tracking-tight text-white md:text-6xl">
+            Todos os imóveis de <span className="bg-gradient-to-r from-emerald-300 to-sky-300 bg-clip-text text-transparent">Ji-Paraná</span> em um só lugar
+          </h1>
+          <p className="mt-5 max-w-2xl text-base text-slate-300 md:text-lg">
+            Juntamos os anúncios de {stats?.total_sources ?? "várias"} imobiliárias da cidade. Filtre por preço, bairro, tipo e quartos — e vá direto ao anúncio original.
+          </p>
+
+          <form onSubmit={submit} className="mt-8 max-w-4xl rounded-2xl bg-white p-2 shadow-2xl md:p-2.5">
+            <div className="flex flex-col gap-2 md:flex-row">
+              <div className="flex rounded-xl bg-slate-100 p-1">
+                {(["sale", "rent"] as const).map((b) => (
+                  <button key={b} type="button" onClick={() => setBusiness(b)}
+                    className={`flex-1 rounded-lg px-4 py-2.5 text-sm font-semibold transition md:flex-none ${business === b ? "bg-white text-slate-900 shadow" : "text-slate-500"}`}>
+                    {b === "sale" ? "Comprar" : "Alugar"}
+                  </button>
+                ))}
+              </div>
+              <select value={type} onChange={(e) => setType(e.target.value)} className="input border-0 bg-slate-50 py-3 shadow-none md:w-48">
+                <option value="">Todos os tipos</option>
+                {Object.entries(TYPE_LABELS).filter(([k]) => k !== "outro").map(([k, l]) => <option key={k} value={k}>{l}</option>)}
+              </select>
+              <div className="relative flex-1">
+                <SearchIcon className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-slate-400" />
+                <input value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Bairro, rua ou palavra-chave"
+                  className="input border-0 bg-slate-50 py-3 pl-10 shadow-none" />
+              </div>
+              <button className="btn-primary rounded-xl px-8 py-3">Buscar</button>
             </div>
-            <div className="flex flex-wrap justify-center gap-4">
-              {cities.map((city) => (
-                <button
-                  key={city.slug}
-                  onClick={() => handleCitySelect(city.slug)}
-                  className={`group relative flex flex-col items-center rounded-2xl border-2 px-8 py-6 transition-all ${
-                    city.slug === selectedCitySlug
-                      ? "border-brand-600 bg-brand-50 shadow-md"
-                      : "border-gray-200 bg-white hover:border-brand-300 hover:shadow-sm"
-                  }`}
-                >
-                  <div
-                    className={`mb-3 flex h-14 w-14 items-center justify-center rounded-xl text-lg font-bold transition-colors ${
-                      city.slug === selectedCitySlug
-                        ? "bg-brand-600 text-white"
-                        : "bg-gray-100 text-gray-600 group-hover:bg-brand-100 group-hover:text-brand-700"
-                    }`}
-                  >
-                    {city.name
-                      .split(" ")
-                      .map((w) => w[0])
-                      .join("")
-                      .slice(0, 2)
-                      .toUpperCase()}
-                  </div>
-                  <span
-                    className={`text-base font-semibold ${
-                      city.slug === selectedCitySlug
-                        ? "text-brand-700"
-                        : "text-gray-900"
-                    }`}
-                  >
-                    {city.name}
-                  </span>
-                  <span className="text-xs text-gray-400">{city.state}</span>
-                  <Link
-                    href={`/imoveis?city=${city.slug}`}
-                    onClick={(e) => e.stopPropagation()}
-                    className="mt-3 text-xs font-medium text-brand-600 hover:text-brand-700"
-                  >
-                    Ver imóveis →
-                  </Link>
-                </button>
-              ))}
-            </div>
+          </form>
+
+          <dl className="mt-10 grid max-w-3xl grid-cols-2 gap-6 md:grid-cols-4">
+            {[
+              ["Imóveis ativos", stats?.total_properties],
+              ["À venda", stats?.by_business_type?.sale],
+              ["Para alugar", stats?.by_business_type?.rent],
+              ["Imobiliárias", stats?.total_sources],
+            ].map(([label, value]) => (
+              <div key={label as string}>
+                <dt className="text-xs font-medium uppercase tracking-wider text-slate-400">{label}</dt>
+                <dd className="mt-1 text-2xl font-bold text-white md:text-3xl">{value != null ? Number(value).toLocaleString("pt-BR") : "—"}</dd>
+              </div>
+            ))}
+          </dl>
+          {error && <p className="mt-6 rounded-lg bg-red-500/10 px-3 py-2 text-sm text-red-200">⚠ {error}</p>}
+        </div>
+      </section>
+
+      {/* TIPOS */}
+      {types.length > 0 && (
+        <section className="container-page pt-12">
+          <div className="flex gap-3 overflow-x-auto pb-2">
+            {types.map(([t, n]) => (
+              <Link key={t} href={`/imoveis?property_type=${t}`}
+                className="flex shrink-0 items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm font-semibold text-slate-700 shadow-sm transition hover:border-brand-500 hover:text-brand-700">
+                {TYPE_LABELS[t] || t} <span className="rounded-full bg-slate-100 px-2 py-0.5 text-xs text-slate-500">{n}</span>
+              </Link>
+            ))}
           </div>
         </section>
       )}
 
-      {/* Hero Section */}
-      <section className="bg-gradient-to-br from-gray-900 via-gray-800 to-brand-900">
-        <div className="container-page py-16 sm:py-24">
-          <div className="mx-auto max-w-2xl text-center">
-            <h1 className="text-3xl font-extrabold text-white sm:text-4xl lg:text-5xl">
-              Encontre o imóvel ideal em{" "}
-              <span className="text-brand-400">{heroHighlight}</span>
-            </h1>
-            <p className="mt-4 text-base sm:text-lg text-gray-300">
-              Imóveis de várias imobiliárias reunidos em um só lugar. Sua busca
-              pelo lar perfeito começa aqui.
-            </p>
-
-            {/* Search */}
-            <div className="mt-8">
-              <SearchBar onSearch={handleSearch} />
-            </div>
-
-            {/* Quick actions */}
-            <div className="mt-6 flex flex-col sm:flex-row items-center justify-center gap-3">
-              <Link
-                href={selectedCitySlug ? `/imoveis?purpose=venda&city=${selectedCitySlug}` : "/imoveis?purpose=venda"}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-8 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 border border-white/20"
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M3 12l2-2m0 0l7-7 7 7M5 10v10a1 1 0 001 1h3m10-11l2 2m-2-2v10a1 1 0 01-1 1h-3m-6 0a1 1 0 001-1v-4a1 1 0 011-1h2a1 1 0 011 1v4a1 1 0 001 1m-6 0h6" />
-                </svg>
-                Comprar
-              </Link>
-              <Link
-                href={selectedCitySlug ? `/imoveis?purpose=aluguel&city=${selectedCitySlug}` : "/imoveis?purpose=aluguel"}
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-white/10 px-8 py-3 text-sm font-semibold text-white backdrop-blur-sm transition-all hover:bg-white/20 border border-white/20"
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
-                </svg>
-                Alugar
-              </Link>
-              <Link
-                href="/novos"
-                className="w-full sm:w-auto inline-flex items-center justify-center gap-2 rounded-xl bg-brand-600 px-8 py-3 text-sm font-semibold text-white transition-all hover:bg-brand-700"
-              >
-                <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v3m0 0v3m0-3h3m-3 0H9m12 0a9 9 0 11-18 0 9 9 0 0118 0z" />
-                </svg>
-                Novos imóveis
-              </Link>
-            </div>
+      {/* NOVIDADES */}
+      <section className="container-page pt-10">
+        <div className="mb-6 flex items-end justify-between">
+          <div>
+            <h2 className="text-2xl font-bold tracking-tight text-slate-900">Acabaram de chegar</h2>
+            <p className="text-sm text-slate-500">Os anúncios mais recentes encontrados nas imobiliárias.</p>
           </div>
-
-          {/* Stats */}
-          {stats && !loading && (
-            <div className="mt-12 grid grid-cols-2 gap-4 sm:grid-cols-4 max-w-2xl mx-auto">
-              <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-white">
-                  {stats.total_properties}
-                </p>
-                <p className="text-xs text-gray-300">Imóveis</p>
-              </div>
-              <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-white">
-                  {stats.total_sources}
-                </p>
-                <p className="text-xs text-gray-300">Imobiliárias</p>
-              </div>
-              <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-white">
-                  {stats.by_purpose.venda}
-                </p>
-                <p className="text-xs text-gray-300">Venda</p>
-              </div>
-              <div className="rounded-xl bg-white/10 backdrop-blur-sm border border-white/10 px-4 py-3 text-center">
-                <p className="text-2xl font-bold text-white">
-                  {stats.by_purpose.aluguel}
-                </p>
-                <p className="text-xs text-gray-300">Aluguel</p>
-              </div>
-            </div>
-          )}
+          <Link href="/imoveis?ordering=newest" className="text-sm font-semibold text-brand-700 hover:underline">Ver todos →</Link>
+        </div>
+        <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
+          {latest === null
+            ? Array.from({ length: 8 }).map((_, i) => <PropertyCardSkeleton key={i} />)
+            : latest.map((p) => <PropertyCard key={p.id} p={p} />)}
         </div>
       </section>
 
-      {/* Recent Properties */}
-      <section className="py-12 sm:py-16">
-        <div className="container-page">
-          <div className="flex items-center justify-between mb-8">
+      {/* IMOBILIÁRIAS */}
+      {activeSources.length > 0 && (
+        <section className="container-page pt-14">
+          <div className="mb-6 flex items-end justify-between">
             <div>
-              <h2 className="text-2xl font-bold text-gray-900">
-                Imóveis Novos
-              </h2>
-              <p className="mt-1 text-sm text-gray-500">
-                Últimos imóveis adicionados ao portal
-              </p>
+              <h2 className="text-2xl font-bold tracking-tight text-slate-900">Imobiliárias acompanhadas</h2>
+              <p className="text-sm text-slate-500">Clique para ver apenas os imóveis de uma delas.</p>
             </div>
-            <Link
-              href="/novos"
-              className="btn-ghost hidden sm:inline-flex gap-1"
-            >
-              Ver todos
-              <svg className="h-4 w-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 5l7 7-7 7" />
-              </svg>
-            </Link>
+            <Link href="/imobiliarias" className="text-sm font-semibold text-brand-700 hover:underline">Detalhes →</Link>
           </div>
-
-          {loading ? (
-            <LoadingSpinner size="lg" />
-          ) : error ? (
-            <div className="rounded-xl bg-red-50 border border-red-200 p-6 text-center">
-              <p className="text-sm text-red-600">
-                Não foi possível carregar os imóveis. Verifique se a API está
-                rodando em localhost:8000.
-              </p>
-            </div>
-          ) : recentProperties.length === 0 ? (
-            <div className="rounded-xl bg-gray-50 border border-gray-200 p-12 text-center">
-              <p className="text-gray-500">
-                Nenhum imóvel encontrado. Em breve novidades!
-              </p>
-            </div>
-          ) : (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-              {recentProperties.map((property) => (
-                <PropertyCard key={property.id} property={property} />
-              ))}
-            </div>
-          )}
-
-          <div className="mt-8 text-center sm:hidden">
-            <Link href="/novos" className="btn-secondary">
-              Ver todos os imóveis novos
-            </Link>
-          </div>
-        </div>
-      </section>
-
-      {/* Info Section */}
-      <section className="border-t border-gray-100 bg-gray-50 py-12 sm:py-16">
-        <div className="container-page">
-          <div className="mx-auto max-w-3xl text-center">
-            <h2 className="text-2xl font-bold text-gray-900">
-              Como funciona?
-            </h2>
-            <p className="mt-4 text-sm sm:text-base text-gray-500 leading-relaxed">
-              O <strong>Imóveis Ji-Paraná</strong> é um agregador de imóveis.
-              Coletamos automaticamente os imóveis disponíveis nas principais
-              imobiliárias da região e reunimos tudo em um só lugar para
-              facilitar sua busca.
-            </p>
-
-            <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-3">
-              <div className="rounded-xl bg-white border border-gray-200 p-6 text-left">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 text-brand-600">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
-                  </svg>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-1">
-                  Encontre
-                </h3>
-                <p className="text-sm text-gray-500">
-                  Busque por bairro, tipo ou faixa de preço. Milhares de
-                  imóveis em um só lugar.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white border border-gray-200 p-6 text-left">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 text-brand-600">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M4 16v2a2 2 0 002 2h12a2 2 0 002-2v-2M7 10l5-5m0 0l5 5m-5-5v12" />
-                  </svg>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-1">
-                  Compare
-                </h3>
-                <p className="text-sm text-gray-500">
-                  Veja fotos, preços e detalhes lado a lado de diferentes
-                  imobiliárias.
-                </p>
-              </div>
-              <div className="rounded-xl bg-white border border-gray-200 p-6 text-left">
-                <div className="mb-3 flex h-10 w-10 items-center justify-center rounded-lg bg-brand-100 text-brand-600">
-                  <svg className="h-5 w-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7h8m0 0v8m0-8l-8 8-4-4-6 6" />
-                  </svg>
-                </div>
-                <h3 className="font-semibold text-gray-900 mb-1">
-                  Atualizado
-                </h3>
-                <p className="text-sm text-gray-500">
-                  Dados atualizados 2 vezes ao dia. Imóveis novos e removidos
-                  automaticamente.
-                </p>
-              </div>
-            </div>
-
-            <div className="mt-8">
-              <Link href="/como-funciona" className="btn-primary">
-                Saiba mais
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+            {activeSources.map((s) => (
+              <Link key={s.id} href={`/imoveis?source_id=${s.id}`}
+                className="group flex items-center gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-sm transition hover:border-brand-500">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-slate-100 text-slate-500 group-hover:bg-brand-50 group-hover:text-brand-700">
+                  <BuildingIcon className="h-5 w-5" />
+                </span>
+                <span className="min-w-0">
+                  <span className="block truncate text-sm font-semibold text-slate-800">{s.name}</span>
+                  <span className="block truncate text-xs text-slate-500">
+                    {s.property_count} imóveis · {hostOf(s.base_url)}{s.last_scraped_at ? ` · ${timeAgo(s.last_scraped_at)}` : ""}
+                  </span>
+                </span>
               </Link>
-            </div>
+            ))}
           </div>
-        </div>
-      </section>
-    </div>
+        </section>
+      )}
+    </>
   );
 }

@@ -6,7 +6,7 @@ import AnimatedFavicon from "@/components/AnimatedFavicon";
 
 export const metadata: Metadata = {
   title: {
-    default: "Imóveis - Central de Imóveis",
+    default: "Imóveis Ji-Paraná — todas as imobiliárias num só lugar",
     template: "%s | Imóveis",
   },
   description:
@@ -27,7 +27,7 @@ export default function RootLayout({
 }) {
   return (
     <html lang="pt-BR">
-      <body className="flex min-h-screen flex-col">
+      <body className="flex min-h-screen flex-col bg-slate-50">
         <AnimatedFavicon />
         <Header />
         <main className="flex-1">{children}</main>

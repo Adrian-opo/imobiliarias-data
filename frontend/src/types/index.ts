@@ -1,128 +1,122 @@
-// ============================================================
-// Tipos do domínio de imóveis
-// ============================================================
+// Tipos alinhados ao contrato real da API FastAPI (/api/v1).
 
-export type PropertyPurpose = "venda" | "aluguel";
+export type BusinessType = "sale" | "rent";
 
 export type PropertyType =
-  | "casa"
-  | "apartamento"
-  | "terreno"
-  | "comercial"
-  | "sobrado"
-  | "chacara"
-  | "sitio"
-  | "fazenda"
-  | "galpao"
-  | "predio"
-  | "outro";
+  | "casa" | "apartamento" | "terreno" | "sobrado" | "comercial" | "sala"
+  | "barracao" | "chacara" | "sitio" | "fazenda" | "outro";
 
-export type PropertyStatus = "disponivel" | "vendido" | "alugado" | "indisponivel";
+export interface SourceSummary {
+  id: string;
+  name: string;
+  base_url: string;
+  platform: string;
+  is_active: boolean;
+}
 
-export interface Property {
+export interface Source extends SourceSummary {
+  created_at: string;
+  property_count: number;
+  last_scraped_at: string | null;
+  last_run_status: string | null;
+}
+
+export interface PropertyListItem {
   id: string;
   source_id: string;
-  external_id: string;
-  title: string;
-  description: string;
-  price: number;
-  rent_price: number | null;
-  condo_fee: number | null;
-  iptu: number | null;
-  purpose: PropertyPurpose;
-  type: PropertyType;
-  status: PropertyStatus;
-  bedrooms: number;
-  suites: number;
-  bathrooms: number;
-  parking_spots: number;
-  area_total: number | null;
-  area_built: number | null;
-  address: string;
-  neighborhood: string;
-  city: string;
-  state: string;
-  zipcode: string | null;
-  latitude: number | null;
-  longitude: number | null;
-  images: PropertyImage[];
-  source: Source;
+  source_property_id: string;
   source_url: string;
+  business_type: BusinessType;
+  property_type: PropertyType;
+  title: string | null;
+  price: number | null;
+  condominium_fee: number | null;
+  neighborhood: string | null;
+  bedrooms: number | null;
+  suites: number | null;
+  bathrooms: number | null;
+  garage_spaces: number | null;
+  total_area: number | null;
+  built_area: number | null;
+  land_area: number | null;
+  status: string;
   is_new: boolean;
-  collected_at: string;
-  updated_at: string;
-  created_at: string;
+  city: string;
+  city_slug: string | null;
+  first_seen_at: string;
+  last_seen_at: string;
+  thumbnail_url: string | null;
+  images_count: number;
+  source: SourceSummary | null;
 }
 
 export interface PropertyImage {
   id: string;
   url: string;
-  thumb_url: string | null;
-  order: number;
+  position: number;
 }
 
-export interface Source {
-  id: string;
-  name: string;
-  slug: string;
-  logo_url: string | null;
-  website: string | null;
-  active: boolean;
+export interface PropertyDetail extends Omit<PropertyListItem, "thumbnail_url" | "images_count" | "city_slug"> {
+  description: string | null;
+  iptu: number | null;
+  state: string;
+  address_text: string | null;
+  published_at_source: string | null;
+  last_scraped_at: string;
+  created_at: string;
+  updated_at: string;
+  images: PropertyImage[];
 }
 
-export interface PropertyListResponse {
-  data: Property[];
-  meta: PaginationMeta;
+export interface Paginated<T> {
+  items: T[];
+  total: number;
+  page: number;
+  page_size: number;
+  total_pages: number;
 }
 
-export interface PropertyDetailResponse {
-  data: Property;
-  related?: Property[];
-}
-
-export interface StatsResponse {
+export interface Stats {
   total_properties: number;
   total_sources: number;
+  by_type: Record<string, number>;
+  by_neighborhood: Record<string, number>;
+  by_business_type: Record<string, number>;
+  by_source: Record<string, number>;
+  with_price: number;
+  with_photos: number;
   new_last_24h: number;
   new_last_3d: number;
-  new_last_7d: number;
-  by_purpose: {
-    venda: number;
-    aluguel: number;
-  };
-  by_type: Record<string, number>;
+  new_last_7_days: number;
   updated_at: string;
 }
 
-export interface PaginationMeta {
-  current_page: number;
-  last_page: number;
-  per_page: number;
-  total: number;
-  has_more: boolean;
+export interface Facets {
+  types: Record<string, number>;
+  business_types: Record<string, number>;
+  cities: Record<string, number>;
+  neighborhoods: { name: string; count: number }[];
+  price_min: number | null;
+  price_max: number | null;
 }
 
-export interface City {
-  id: string;
-  name: string;
-  state: string;
-  slug: string;
-}
-
-export interface PropertyFilters {
-  search?: string;
-  purpose?: PropertyPurpose;
-  type?: string[];
-  neighborhood?: string;
-  min_price?: number;
-  max_price?: number;
-  min_bedrooms?: number;
-  min_parking?: number;
-  min_area?: number;
+/** Filtros da listagem — espelham os query params aceitos por /properties. */
+export interface Filters {
+  business_type?: string;
+  property_type?: string; // lista separada por vírgula
+  neighborhood?: string; // lista separada por vírgula
+  city?: string;
+  min_price?: string;
+  max_price?: string;
+  min_area?: string;
+  bedrooms?: string;
+  bathrooms?: string;
+  garage_spaces?: string;
   source_id?: string;
-  is_new?: boolean;
-  sort?: string;
-  page?: number;
-  per_page?: number;
-  city_slug?: string;
+  search?: string;
+  is_new?: string;
+  with_price?: string;
+  with_photos?: string;
+  ordering?: string;
+  page?: string;
 }
