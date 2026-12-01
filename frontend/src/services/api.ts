@@ -2,7 +2,9 @@ import type {
   Facets, Filters, Paginated, PropertyDetail, PropertyListItem, Source, Stats,
 } from "@/types";
 
-export const API_BASE = (process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000").replace(/\/$/, "") + "/api/v1";
+// NEXT_PUBLIC_API_URL vazio ("") = mesma origem: o Next faz proxy de /api/* para a API
+// (ver API_PROXY_TARGET em next.config.js). Útil atrás de túnel/domínio público.
+export const API_BASE = (process.env.NEXT_PUBLIC_API_URL ?? "http://localhost:8000").replace(/\/$/, "") + "/api/v1";
 
 export class ApiError extends Error {
   constructor(message: string, public status?: number) {

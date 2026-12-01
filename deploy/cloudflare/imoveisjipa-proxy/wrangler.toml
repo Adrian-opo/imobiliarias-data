@@ -1,0 +1,9 @@
+name = "imoveisjipa-proxy"
+main = "index.js"
+compatibility_date = "2026-11-18"
+workers_dev = false
+routes = [{ pattern = "imoveis.adrianx.dev", custom_domain = true }]
+
+[[vpc_services]]
+binding = "FRONT"
+service_id = "01a22fba-3695-7a12-810d-dfb35f9d3e1d"
