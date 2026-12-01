@@ -7,6 +7,8 @@ class Settings(BaseSettings):
     app_name: str = "Imobiliarias Data"
     debug: bool = True
     secret_key: str = "change-me-in-production"
+    # Token exigido (header X-Admin-Token) nas rotas de escrita. Vazio = rotas desativadas.
+    admin_token: str = ""
 
     # Database
     database_url: str = "postgresql://imobiliarias:imobiliarias_secret@postgres:5432/imobiliarias"
@@ -31,13 +33,19 @@ class Settings(BaseSettings):
 
     # Scraping
     request_timeout: int = 30
-    max_retries: int = 3
+    max_retries: int = 2
     scrape_interval_days: int = 7  # how many days without seeing = removed
     scrape_page_limit: int = 3
-    scrape_delay_min_seconds: float = 2.5
-    scrape_delay_max_seconds: float = 5.0
+    # Intervalo aleatório entre requisições ao MESMO host (rate limit educado).
+    scrape_delay_min_seconds: float = 1.5
+    scrape_delay_max_seconds: float = 3.5
     scrape_playwright_concurrency: int = 1
-    scrape_max_detail_pages_per_cycle: int = 10
+    # Scrapers que dependem da página de detalhe: teto de detalhes por ciclo
+    # (inéditos primeiro, depois os coletados há mais tempo).
+    scrape_max_detail_pages_per_cycle: int = 40
+    # Scrapers de listagem completa: teto de páginas por finalidade (segurança).
+    scrape_max_listing_pages: int = 40
+    scrape_respect_robots: bool = True
     scrape_max_listing_routes_per_cycle: int = 4
 
     # Playwright

@@ -10,23 +10,15 @@ Playwright fallback helpers are provided for portals that require JS rendering.
 """
 from abc import ABC, abstractmethod
 import asyncio
+import logging
 import random
-from typing import Optional
+from typing import ClassVar, Optional
 from uuid import UUID
 
 from app.config import settings
+from app.scrapers.fetcher import DEFAULT_HEADERS, PoliteClient  # noqa: F401 (re-export)
 
-
-# Default HTTP headers for all scrapers
-DEFAULT_HEADERS = {
-    "User-Agent": (
-        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-        "AppleWebKit/537.36 (KHTML, like Gecko) "
-        "Chrome/120.0.0.0 Safari/537.36"
-    ),
-    "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-    "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8,en;q=0.7",
-}
+logger = logging.getLogger(__name__)
 
 
 class BaseScraper(ABC):
@@ -35,11 +27,21 @@ class BaseScraper(ABC):
     source_id: UUID
     source_name: str
     base_url: str
-    platform: str  # Imobzi, Kenlo, Imonov, Apre.me, Union
+    platform: str  # Imobzi, Imobibrasil, Union, Imonov, Apre.me, Kenlo, Loft...
+    # Domínios atendidos por este scraper (usado para casar Source.base_url -> scraper).
+    domains: ClassVar[tuple[str, ...]] = ()
+    # URL padrão do site (usada ao cadastrar a Source automaticamente).
+    default_url: ClassVar[str] = ""
+    # True quando scrape_listings() já devolve os dados completos em listing["raw"],
+    # dispensando uma requisição por imóvel (mais rápido e mais educado com o site).
+    listing_only: ClassVar[bool] = False
 
     def __init__(self, source_id: UUID, base_url: str):
         self.source_id = source_id
         self.base_url = base_url.rstrip("/")
+        # Marcado como True pelo scraper quando percorreu TODAS as páginas da listagem.
+        # Só nesse caso é seguro marcar como removidos os imóveis que não apareceram.
+        self.full_coverage: bool = False
 
     def build_client_kwargs(self) -> dict:
         return {
@@ -47,6 +49,10 @@ class BaseScraper(ABC):
             "follow_redirects": True,
             "headers": dict(DEFAULT_HEADERS),
         }
+
+    def client(self, **kwargs) -> PoliteClient:
+        """Cliente HTTP com retries/backoff, rate limit por host e robots.txt."""
+        return PoliteClient(**kwargs)
 
     async def polite_delay(self, *, minimum: Optional[float] = None, maximum: Optional[float] = None) -> None:
         low = settings.scrape_delay_min_seconds if minimum is None else minimum
@@ -60,32 +66,24 @@ class BaseScraper(ABC):
         """
         Fetch list of properties from the source portal.
 
-        Args:
-            page_offset: starting page offset for pagination rotation.
-                         Each cycle should pass a different offset so that
-                         different pages/routes are visited over time.
-
         Returns a list of dicts with at minimum:
             {"source_property_id": str, "url": str}
+        Listing-only scrapers also include {"raw": {...}} with all the data.
         """
         ...
 
-    @abstractmethod
-    async def scrape_detail(self, source_property_id: str, url: str) -> Optional[dict]:
+    async def scrape_detail(self, source_property_id: str, url: str, **kwargs) -> Optional[dict]:
         """
-        Fetch detail page for a single property.
-
-        Returns raw dict of scraped data, or None on failure.
+        Fetch detail page for a single property. Default: use data from the listing
+        (listing-only scrapers). Override for scrapers that need the detail page.
         """
-        ...
+        return kwargs.get("raw")
 
     @abstractmethod
     def normalize(self, raw_data: dict) -> Optional[dict]:
         """
-        Convert raw scraped data into a normalized property dict.
-
-        Must return a dict with keys matching the upsert_property parameters.
-        Return None if data is invalid/irrelevant.
+        Convert raw scraped data into a normalized property dict
+        (see app.services.normalize.make_property). Return None if invalid.
         """
         ...
 
