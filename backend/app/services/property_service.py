@@ -460,9 +460,19 @@ def canonicalize_neighborhoods(db: Session) -> int:
     Unifica grafias diferentes do mesmo bairro vindas de imobiliárias diferentes
     ("Nova Brasilia" x "Nova Brasília", "JARDIM AURELIO BERNARDI" x "Jardim Aurélio
     Bernardi"). Escolhe a variante com acentos mais frequente e atualiza as demais.
-    Retorna quantos imóveis foram ajustados.
+    Também padroniza o nome das cidades. Retorna quantos imóveis foram ajustados.
     """
-    from app.services.normalize import neighborhood_key
+    from app.services.normalize import neighborhood_key, normalize_city
+
+    changed = 0
+    # 1) cidades: aplica a grafia oficial (ex.: "Alvorada D'oeste" -> "Alvorada d'Oeste")
+    for (city,) in db.query(Property.city).distinct().all():
+        fixed = normalize_city(city) if city else None
+        if fixed and fixed != city:
+            changed += (
+                db.query(Property).filter(Property.city == city)
+                .update({Property.city: fixed}, synchronize_session=False)
+            )
 
     rows = (
         db.query(Property.city, Property.neighborhood, func.count(Property.id))
@@ -475,7 +485,6 @@ def canonicalize_neighborhoods(db: Session) -> int:
         key = ((city or "").lower(), neighborhood_key(hood))
         if key[1]:
             groups.setdefault(key, []).append((hood, count))
-    changed = 0
     for (city_l, _), variants in groups.items():
         if len(variants) < 2:
             continue

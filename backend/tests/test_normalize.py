@@ -224,3 +224,12 @@ def test_neighborhood_accents_and_key():
     assert normalize_neighborhood("Orleans Ji Parana II") == "Orleans Ji-Paraná II"
     assert neighborhood_key("Nova Brasília") == neighborhood_key("NOVA BRASILIA")
     assert neighborhood_key("Área Rural de Ji Parana") == neighborhood_key("Area Rural")
+
+
+def test_city_variants():
+    from app.services.normalize import normalize_city
+    assert normalize_city("Alvorada D'oeste") == normalize_city("Alvorada do Oeste") == "Alvorada d'Oeste"
+    assert normalize_city("Machadinho D`oeste") == "Machadinho d'Oeste"
+    assert normalize_city("Ouro Preto D'Oeste") == "Ouro Preto do Oeste"
+    assert normalize_city("Nova Brasília - Ji-paraná") == "Ji-Paraná"
+    assert normalize_city("ji-parana-ro") == "Ji-Paraná"

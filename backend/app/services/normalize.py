@@ -331,6 +331,44 @@ def parse_area(value) -> Optional[float]:
     return val if val > 0 else None
 
 
+# Grafia oficial (IBGE) das cidades da região, indexada por chave sem acento/pontuação.
+KNOWN_RO_CITIES = {
+    'ouro preto do oeste': 'Ouro Preto do Oeste',
+    'alvorada do oeste': "Alvorada d'Oeste",
+    'machadinho do oeste': "Machadinho d'Oeste",
+    'espigao do oeste': "Espigão d'Oeste",
+    'alta floresta do oeste': "Alta Floresta d'Oeste",
+    'santa luzia do oeste': "Santa Luzia d'Oeste",
+    'nova brasilandia do oeste': "Nova Brasilândia d'Oeste",
+    'sao felipe do oeste': "São Felipe d'Oeste",
+    'presidente medici': 'Presidente Médici',
+    'ariquemes': 'Ariquemes',
+    'cacoal': 'Cacoal',
+    'porto velho': 'Porto Velho',
+    'vilhena': 'Vilhena',
+    'jaru': 'Jaru',
+    'urupa': 'Urupá',
+    'teixeiropolis': 'Teixeirópolis',
+    'vale do paraiso': 'Vale do Paraíso',
+    'ministro andreazza': 'Ministro Andreazza',
+    'rolim de moura': 'Rolim de Moura',
+    'pimenta bueno': 'Pimenta Bueno',
+    'sao francisco do guapore': 'São Francisco do Guaporé',
+    'governador jorge teixeira': 'Governador Jorge Teixeira',
+    'nova mamore': 'Nova Mamoré',
+    'mirante da serra': 'Mirante da Serra',
+    'nova uniao': 'Nova União',
+    'theobroma': 'Theobroma',
+    'vale do anari': 'Vale do Anari',
+    'monte negro': 'Monte Negro',
+    'cujubim': 'Cujubim',
+    'castanheiras': 'Castanheiras',
+    'sao miguel do guapore': 'São Miguel do Guaporé',
+    'seringueiras': 'Seringueiras',
+    'guajara mirim': 'Guajará-Mirim',
+}
+
+
 def normalize_city(text: Optional[str]) -> Optional[str]:
     """Normaliza nomes de cidade comuns da região ('JI PARANA', 'ji-parana-ro' -> 'Ji-Paraná')."""
     if not text:
@@ -341,27 +379,12 @@ def normalize_city(text: Optional[str]) -> Optional[str]:
     key = unicodedata.normalize('NFD', t.lower())
     key = ''.join(c for c in key if unicodedata.category(c) != 'Mn')
     key = re.sub(r'[^a-z]+', ' ', key).strip()
-    known = {
-        'ji parana': 'Ji-Paraná',
-        'ouro preto do oeste': 'Ouro Preto do Oeste',
-        'presidente medici': 'Presidente Médici',
-        'ariquemes': 'Ariquemes',
-        'cacoal': 'Cacoal',
-        'porto velho': 'Porto Velho',
-        'vilhena': 'Vilhena',
-        'jaru': 'Jaru',
-        'alvorada do oeste': 'Alvorada do Oeste',
-        'alvorada doeste': 'Alvorada do Oeste',
-        'ouro preto doeste': 'Ouro Preto do Oeste',
-        'urupa': 'Urupá',
-        'teixeiropolis': 'Teixeirópolis',
-        'vale do paraiso': 'Vale do Paraíso',
-        'ministro andreazza': 'Ministro Andreazza',
-        'rolim de moura': 'Rolim de Moura',
-        'pimenta bueno': 'Pimenta Bueno',
-    }
-    if key in known:
-        return known[key]
+    # "D'oeste", "D`oeste", "doeste", "do Oeste" -> mesma chave
+    key = re.sub(r'\b(?:d oeste|doeste|do oeste)\b', 'do oeste', key)
+    if re.search(r'\bji parana\b', key):  # "Nova Brasília - Ji-Paraná" etc.
+        return 'Ji-Paraná'
+    if key in KNOWN_RO_CITIES:
+        return KNOWN_RO_CITIES[key]
     return ' '.join(w.capitalize() if w.lower() not in {'de', 'do', 'da'} else w.lower() for w in t.split()) or None
 
 
