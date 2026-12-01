@@ -23,3 +23,4 @@ export const HomeIcon = base(<><path d="M3 11 12 4l9 7" /><path d="M5 10v10h14V1
 export const CameraIcon = base(<><path d="M4 8h3l2-3h6l2 3h3v11H4z" /><circle cx="12" cy="13" r="3.5" /></>);
 export const SparkIcon = base(<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6 6l2.5 2.5M15.5 15.5 18 18M6 18l2.5-2.5M15.5 8.5 18 6" />);
 export const BuildingIcon = base(<><path d="M4 21V5a1 1 0 0 1 1-1h9a1 1 0 0 1 1 1v16" /><path d="M15 9h4a1 1 0 0 1 1 1v11" /><path d="M8 8h3M8 12h3M8 16h3M3 21h18" /></>);
+export const MenuIcon = base(<path d="M4 7h16M4 12h16M4 17h16" />);

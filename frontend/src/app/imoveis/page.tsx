@@ -128,7 +128,7 @@ function Listing() {
           <div className="sticky top-24 max-h-[calc(100vh-7rem)] overflow-y-auto rounded-2xl border border-slate-200 bg-white p-5 shadow-sm">{panel}</div>
         </aside>
 
-        <div>
+        <div className="min-w-0">
           {error ? (
             <ErrorState message={error} onRetry={load} />
           ) : loading && !data ? (

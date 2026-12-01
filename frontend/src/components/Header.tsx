@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { usePathname, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import { CloseIcon, FilterIcon, HomeIcon } from "./Icons";
+import { CloseIcon, HomeIcon, MenuIcon } from "./Icons";
 
 const NAV = [
   { href: "/imoveis?business_type=sale", label: "Comprar", match: (p: string, q: string) => p === "/imoveis" && q.includes("business_type=sale") },
@@ -51,7 +51,7 @@ export default function Header() {
         </nav>
         <button className="rounded-lg p-2 text-slate-600 hover:bg-slate-100 md:hidden" onClick={() => setOpen(!open)}
           aria-label="Abrir menu">
-          {open ? <CloseIcon className="h-6 w-6" /> : <FilterIcon className="h-6 w-6" />}
+          {open ? <CloseIcon className="h-6 w-6" /> : <MenuIcon className="h-6 w-6" />}
         </button>
       </div>
       {open && (
