@@ -7,3 +7,8 @@ routes = [{ pattern = "imoveis.adrianx.dev", custom_domain = true }]
 [[vpc_services]]
 binding = "FRONT"
 service_id = "01a22fba-3695-7a12-810d-dfb35f9d3e1d"
+
+# Origem atual: VPS Locacloud (Caddy). Apague para voltar ao túnel do Mac (binding FRONT acima).
+# O segredo vai por `npx wrangler secret put ORIGIN_SECRET` (igual ao ORIGIN_SECRET do deploy/vps/.env).
+[vars]
+ORIGIN_URL = "https://164-163-8-26.sslip.io"
