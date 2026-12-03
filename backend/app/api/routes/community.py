@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import hmac
+import re
 import time
 from collections import defaultdict, deque
 from datetime import datetime, timezone
@@ -105,6 +106,8 @@ def _opt_float(v: Optional[str], hi=1e9) -> Optional[float]:
     s = str(v).strip().replace("R$", "").replace(" ", "")
     if "," in s:  # formato brasileiro 350.000,00
         s = s.replace(".", "").replace(",", ".")
+    elif re.fullmatch(r"\d{1,3}(\.\d{3})+", s):  # 350.000 = trezentos e cinquenta mil
+        s = s.replace(".", "")
     try:
         n = float(s)
     except ValueError:
