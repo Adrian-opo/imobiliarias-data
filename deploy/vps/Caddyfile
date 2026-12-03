@@ -19,8 +19,11 @@
 
 {$ORIGIN_HOST} {
 	@noauth not header X-Origin-Auth {$ORIGIN_SECRET}
-	respond @noauth "forbidden" 403
-	import app
+	# route mantém a ordem: o 403 roda antes dos handle do snippet
+	route {
+		respond @noauth "forbidden" 403
+		import app
+	}
 }
 
 # Quando o DNS de imoveis.adrianx.dev virar um registro A para esta VPS (sem o Worker),
