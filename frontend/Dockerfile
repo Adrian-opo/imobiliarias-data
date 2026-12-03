@@ -8,7 +8,11 @@ RUN npm ci
 
 # Build
 COPY . .
-ENV NEXT_PUBLIC_API_URL=https://imoveisjipa.adrianx.dev
+# NEXT_PUBLIC_API_URL vazio = mesma origem (/api/v1 servido pelo proxy reverso).
+ARG NEXT_PUBLIC_API_URL=https://imoveisjipa.adrianx.dev
+ARG API_PROXY_TARGET=
+ENV NEXT_PUBLIC_API_URL=$NEXT_PUBLIC_API_URL
+ENV API_PROXY_TARGET=$API_PROXY_TARGET
 ENV NEXT_PUBLIC_SITE_NAME="Imóveis Ji-Paraná"
 ENV NEXT_PUBLIC_SITE_DESCRIPTION="Central de imóveis de Ji-Paraná - Encontre o imóvel ideal na capital do café de Rondônia"
 

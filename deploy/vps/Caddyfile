@@ -1,0 +1,31 @@
+# Origem da VPS. Hoje o domínio público (imoveis.adrianx.dev) passa pelo Worker
+# "imoveisjipa-proxy" da Cloudflare, que repassa para {$ORIGIN_HOST} (ex.: 164-163-8-26.sslip.io)
+# com o cabeçalho secreto X-Origin-Auth. Acesso direto sem o segredo leva 403.
+{
+	email {$ACME_EMAIL}
+}
+
+(app) {
+	encode zstd gzip
+	@uploads path /api/v1/uploads/*
+	header @uploads Cache-Control "public, max-age=2592000, immutable"
+	handle /api/* {
+		reverse_proxy api:8000
+	}
+	handle {
+		reverse_proxy frontend:3000
+	}
+}
+
+{$ORIGIN_HOST} {
+	@noauth not header X-Origin-Auth {$ORIGIN_SECRET}
+	respond @noauth "forbidden" 403
+	import app
+}
+
+# Quando o DNS de imoveis.adrianx.dev virar um registro A para esta VPS (sem o Worker),
+# descomente o bloco abaixo e rode `docker compose ... restart caddy`.
+# Com proxy laranja da Cloudflare, use SSL "Full (strict)".
+#imoveis.adrianx.dev {
+#	import app
+#}

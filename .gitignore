@@ -34,3 +34,6 @@ pgdata/
 *.log
 
 backend/celerybeat-schedule
+
+deploy/vps/.env
+deploy/vps/backups/
