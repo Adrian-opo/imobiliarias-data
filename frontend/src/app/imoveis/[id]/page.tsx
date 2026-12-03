@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import SupportButton from "@/components/SupportButton";
 import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { PropertyDetail } from "@/types";
@@ -153,9 +154,15 @@ export default function PropertyPage() {
                   {p.iptu ? <p className="flex justify-between"><span>IPTU</span><span>{formatPrice(p.iptu)}</span></p> : null}
                 </div>
               )}
-              <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 w-full gap-2">
-                Ver anúncio original <ExternalIcon />
-              </a>
+              {p.source?.platform === "Direto" ? (
+                <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 w-full gap-2 bg-[#25D366] hover:bg-[#1ebe5b]">
+                  Falar com o proprietário no WhatsApp <ExternalIcon />
+                </a>
+              ) : (
+                <a href={p.source_url} target="_blank" rel="noopener noreferrer" className="btn-primary mt-5 w-full gap-2">
+                  Ver anúncio original <ExternalIcon />
+                </a>
+              )}
               <a href={`https://www.google.com/maps/search/?api=1&query=${mapQuery}`} target="_blank" rel="noopener noreferrer" className="btn-secondary mt-2 w-full gap-2">
                 <PinIcon /> Ver região no mapa
               </a>
@@ -164,11 +171,18 @@ export default function PropertyPage() {
               <div className="rounded-2xl border border-slate-200 bg-white p-5 text-sm">
                 <p className="text-xs font-bold uppercase tracking-wider text-slate-500">Anunciado por</p>
                 <p className="mt-1 text-base font-semibold text-slate-900">{p.source.name}</p>
-                <a href={p.source.base_url} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{hostOf(p.source.base_url)}</a>
-                <Link href={`/imoveis?source_id=${p.source.id}`} className="mt-3 block font-semibold text-slate-700 hover:text-brand-700">Ver outros imóveis desta imobiliária →</Link>
+                {p.source.platform === "Direto" ? (
+                  <Link href="/anunciar" className="text-brand-700 hover:underline">Anuncie o seu também, de graça →</Link>
+                ) : (
+                  <>
+                    <a href={p.source.base_url} target="_blank" rel="noopener noreferrer" className="text-brand-700 hover:underline">{hostOf(p.source.base_url)}</a>
+                    <Link href={`/imoveis?source_id=${p.source.id}`} className="mt-3 block font-semibold text-slate-700 hover:text-brand-700">Ver outros imóveis desta imobiliária →</Link>
+                  </>
+                )}
                 <p className="mt-3 text-xs text-slate-400">Visto pela primeira vez {timeAgo(p.first_seen_at)} · atualizado {timeAgo(p.last_seen_at)}</p>
               </div>
             )}
+            <SupportButton variant="card" />
           </div>
         </aside>
       </div>

@@ -22,7 +22,15 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
       headers: { Accept: "application/json", ...(init?.headers || {}) },
       cache: "no-store",
     });
-    if (!res.ok) throw new ApiError(res.status === 404 ? "Não encontrado" : `Erro ${res.status} na API`, res.status);
+    if (!res.ok) {
+      let detail: string | undefined;
+      try {
+        const body = await res.json();
+        detail = typeof body?.detail === "string" ? body.detail
+          : Array.isArray(body?.detail) ? body.detail.map((d: { msg?: string }) => d.msg).filter(Boolean).join("; ") : undefined;
+      } catch { /* corpo não-JSON */ }
+      throw new ApiError(detail || (res.status === 404 ? "Não encontrado" : `Erro ${res.status} na API`), res.status);
+    }
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -42,7 +50,37 @@ export function toQuery(filters: Filters, extra: Record<string, string | number 
   return s ? `?${s}` : "";
 }
 
+export interface SiteConfig { livepix_url: string | null; alerts_enabled: boolean }
+
+export interface OwnerListing {
+  id: string; status: string; business_type: string; property_type: string; title: string;
+  description: string | null; price: number | null; city: string; neighborhood: string | null;
+  address_text: string | null; bedrooms: number | null; suites: number | null; bathrooms: number | null;
+  garage_spaces: number | null; built_area: number | null; land_area: number | null;
+  contact_name: string; contact_phone: string; contact_email: string | null; images: string[];
+  review_note: string | null; property_id: string | null; created_at: string; reviewed_at: string | null;
+}
+
+const json = (body: unknown): RequestInit => ({
+  method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
+});
+const admin = (token: string, init: RequestInit = {}): RequestInit => ({
+  ...init, headers: { ...(init.headers || {}), "X-Admin-Token": token },
+});
+
 export const api = {
+  siteConfig: () => request<SiteConfig>("/site-config"),
+  createAlert: (email: string, filters: Record<string, string>, website = "") =>
+    request<{ status: string }>("/alerts", json({ email, filters, website })),
+  confirmAlert: (token: string) => request<{ status: string; label: string; email: string }>("/alerts/confirm", json({ token })),
+  unsubscribeAlert: (token: string) => request<{ status: string; label: string }>("/alerts/unsubscribe", json({ token })),
+  createOwnerListing: (form: FormData) =>
+    request<{ status: string; id?: string }>("/owner-listings", { method: "POST", body: form, timeoutMs: 120000 }),
+  adminListings: (token: string, status = "pending") =>
+    request<OwnerListing[]>(`/admin/owner-listings?status=${encodeURIComponent(status)}`, admin(token)),
+  adminAction: (token: string, id: string, action: "approve" | "reject" | "unpublish", note?: string) =>
+    request<{ status: string; property_id?: string }>(`/admin/owner-listings/${id}/${action}`,
+      admin(token, action === "reject" ? json({ note }) : { method: "POST" })),
   properties: (filters: Filters, pageSize = 24) =>
     request<Paginated<PropertyListItem>>(`/properties${toQuery(filters, { page_size: pageSize })}`),
   property: (id: string) => request<PropertyDetail>(`/properties/${encodeURIComponent(id)}`),

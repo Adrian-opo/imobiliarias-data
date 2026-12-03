@@ -1,4 +1,5 @@
 import Link from "next/link";
+import SupportButton from "./SupportButton";
 
 export default function Footer() {
   return (
@@ -8,9 +9,11 @@ export default function Footer() {
           <span className="font-semibold text-slate-700">Imóveis Ji-Paraná</span> — agregador de anúncios públicos das
           imobiliárias da cidade. Preços e disponibilidade são das imobiliárias: confirme sempre no anúncio original.
         </p>
-        <div className="flex gap-4">
+        <div className="flex flex-wrap gap-4">
           <Link href="/imobiliarias" className="hover:text-slate-800">Imobiliárias</Link>
+          <Link href="/anunciar" className="hover:text-slate-800">Anuncie grátis</Link>
           <Link href="/como-funciona" className="hover:text-slate-800">Como funciona</Link>
+          <SupportButton variant="link" />
         </div>
       </div>
     </footer>

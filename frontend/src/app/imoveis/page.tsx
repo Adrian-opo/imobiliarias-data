@@ -6,6 +6,7 @@ import type { Facets, Filters, Paginated, PropertyListItem, Source } from "@/typ
 import { BUSINESS_LABELS, SORT_OPTIONS, TYPE_LABELS, api } from "@/services/api";
 import PropertyCard, { PropertyCardSkeleton } from "@/components/PropertyCard";
 import FilterPanel from "@/components/FilterPanel";
+import AlertButton from "@/components/AlertButton";
 import Pagination from "@/components/Pagination";
 import { EmptyState, ErrorState } from "@/components/States";
 import { CloseIcon, FilterIcon } from "@/components/Icons";
@@ -94,7 +95,8 @@ function Listing() {
             {data ? <><strong className="text-slate-800">{data.total.toLocaleString("pt-BR")}</strong> imóveis encontrados em Ji-Paraná e região</> : "Carregando…"}
           </p>
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <AlertButton filters={filters} summary={chips.filter((c) => c.key !== "is_new").map((c) => c.label)} />
           <button onClick={() => setDrawer(true)} className="btn-secondary gap-2 px-4 py-2.5 lg:hidden">
             <FilterIcon /> Filtros {chips.length > 0 && <span className="rounded-full bg-slate-900 px-1.5 text-xs text-white">{chips.length}</span>}
           </button>

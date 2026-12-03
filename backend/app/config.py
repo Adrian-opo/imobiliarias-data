@@ -48,6 +48,26 @@ class Settings(BaseSettings):
     scrape_respect_robots: bool = True
     scrape_max_listing_routes_per_cycle: int = 4
 
+    # Site público (links nos e-mails, URLs das fotos enviadas pelos donos)
+    public_base_url: str = "https://imoveis.adrianx.dev"
+    # Botão "Apoie o projeto" (LivePix). Vazio = botão escondido.
+    livepix_url: str = ""
+    # Fotos dos anúncios diretos
+    upload_dir: str = "/data/uploads"
+    owner_listing_max_photos: int = 8
+    owner_listing_max_photo_mb: int = 6
+
+    # E-mail dos alertas: RESEND_API_KEY tem prioridade; senão SMTP_*; sem nenhum = alertas desligados.
+    mail_from: str = "Imóveis Ji-Paraná <alertas@adrianx.dev>"
+    resend_api_key: str = ""
+    smtp_host: str = ""
+    smtp_port: int = 587
+    smtp_user: str = ""
+    smtp_password: str = ""
+    smtp_ssl: bool = False  # True = SMTPS (465); False = STARTTLS
+    alerts_max_per_email: int = 5
+    alerts_check_minute: int = 30  # verificação horária (além do gatilho pós-coleta)
+
     # Playwright
     playwright_headless: bool = True
 
