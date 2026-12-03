@@ -9,6 +9,7 @@ from celery import shared_task
 
 from app.database import SessionLocal
 from app.models.source import Source
+from app.services.alerts import process_alerts
 from app.services.scrape_runner import run_source_scrape
 
 logger = logging.getLogger(__name__)
@@ -24,6 +25,8 @@ def run_scrape(self, source_id: str):
         if not source.is_active:
             return {"status": "skipped", "reason": "inactive", "source": source.name}
         result = run_source_scrape(db, source)
+        if result.get("new"):
+            process_search_alerts.delay()
         # Só re-tenta falhas totais de listagem (ex.: site fora do ar momentaneamente).
         if result.get("status") == "failed" and result.get("error"):
             raise self.retry(exc=RuntimeError(result["error"]))
@@ -44,5 +47,15 @@ def run_all_scrapes():
             results.append({"source": source.name, "task_id": task.id})
         logger.info("[ScrapeCycle] %d tarefas disparadas", len(results))
         return {"dispatched": len(results), "results": results}
+    finally:
+        db.close()
+
+
+@shared_task
+def process_search_alerts():
+    """Envia os alertas de busca (após cada coleta com imóveis novos e de hora em hora)."""
+    db = SessionLocal()
+    try:
+        return process_alerts(db)
     finally:
         db.close()

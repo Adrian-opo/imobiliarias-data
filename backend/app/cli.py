@@ -110,6 +110,16 @@ def cmd_scrape(args) -> int:
     return 0 if all(r.get("status") in ("success", "partial") for r in results) else 1
 
 
+def cmd_alerts(_args) -> int:
+    from app.services.alerts import process_alerts
+    db = SessionLocal()
+    try:
+        print(process_alerts(db))
+    finally:
+        db.close()
+    return 0
+
+
 def main(argv=None) -> int:
     parser = argparse.ArgumentParser(prog="python -m app.cli", description=__doc__,
                                      formatter_class=argparse.RawDescriptionHelpFormatter)
@@ -118,6 +128,7 @@ def main(argv=None) -> int:
     sub.add_parser("sources").set_defaults(func=cmd_sources)
     sub.add_parser("fix-neighborhoods", help="unifica grafias de bairros").set_defaults(func=cmd_fix_neighborhoods)
     sub.add_parser("sync-sources").set_defaults(func=cmd_sync_sources)
+    sub.add_parser("alerts", help="envia os alertas de busca pendentes").set_defaults(func=cmd_alerts)
     p = sub.add_parser("scrape")
     p.add_argument("-s", "--source", action="append", help="chave do scraper ou parte do nome (repetível)")
     p.add_argument("--max-details", type=int, default=None, help="teto de páginas de detalhe por fonte")

@@ -41,4 +41,8 @@ celery_app.conf.beat_schedule = {
             minute=settings.scrape_schedule_minute_2,
         ),
     },
+    "search-alerts-hourly": {
+        "task": "app.tasks.scrape_tasks.process_search_alerts",
+        "schedule": crontab(minute=settings.alerts_check_minute),
+    },
 }
