@@ -18,6 +18,7 @@ from app.config import settings
 from app.database import get_db
 from app.models.owner_listing import OwnerListing, OwnerListingStatus
 from app.models.property import BusinessType, PropertyType
+from app.models.alert_subscriber import AlertSubscriber
 from app.models.search_alert import SearchAlert
 from app.services import alerts as alert_svc
 from app.services import owner_listings as ol
@@ -271,8 +272,9 @@ def create_alert(body: AlertIn, request: Request, db: Session = Depends(get_db))
     alert = SearchAlert(email=email, filters=filters, label=alert_svc.describe_filters(filters)[:300],
                         token=alert_svc.new_token(), confirmed=False, active=True)
     db.add(alert)
+    sub = alert_svc.get_subscriber(db, email)
     db.commit()
-    sent = alert_svc.send_confirmation(alert)
+    sent = alert_svc.send_confirmation(alert, sub)
     if not sent:
         raise HTTPException(502, "Não conseguimos enviar o e-mail de confirmação. Tente mais tarde.")
     return {"status": "pending_confirmation"}
@@ -299,7 +301,9 @@ def confirm_alert(body: TokenIn, db: Session = Depends(get_db)):
         alert.last_checked_at = now
         alert.active = True
         db.commit()
-    return {"status": "confirmed", "label": alert.label, "email": alert.email}
+    sub = alert_svc.get_subscriber(db, alert.email)
+    db.commit()
+    return {"status": "confirmed", "label": alert.label, "email": alert.email, "manage_token": sub.manage_token}
 
 
 @router.post("/alerts/unsubscribe")
@@ -308,5 +312,126 @@ def unsubscribe_alert(request: Request, token: Optional[str] = None, body: Optio
     # Aceita JSON {token} (página) ou ?token= (List-Unsubscribe one-click).
     alert = _alert_by_token(db, (body.token if body else None) or token or "")
     alert.active = False
+    sub = alert_svc.get_subscriber(db, alert.email)
     db.commit()
-    return {"status": "unsubscribed", "label": alert.label}
+    return {"status": "unsubscribed", "label": alert.label, "manage_token": sub.manage_token}
+
+
+# ---------------------------------------------------------------- gerenciar alertas (link mágico)
+class ManageLinkIn(BaseModel):
+    email: EmailStr
+    website: Optional[str] = None  # honeypot
+
+
+class AlertEditIn(BaseModel):
+    filters: Optional[dict] = None
+    active: Optional[bool] = None
+
+
+def _subscriber(db: Session, x_manage_token: Optional[str]) -> AlertSubscriber:
+    sub = (db.query(AlertSubscriber).filter(AlertSubscriber.manage_token == x_manage_token).first()
+           if x_manage_token else None)
+    if not sub:
+        raise HTTPException(401, "Link inválido ou expirado. Peça um novo link de gerenciar.")
+    return sub
+
+
+def _alert_out(a: SearchAlert) -> dict:
+    return {
+        "id": str(a.id), "label": a.label or alert_svc.describe_filters(a.filters or {}),
+        "filters": a.filters or {}, "confirmed": a.confirmed, "active": a.active,
+        "created_at": a.created_at.isoformat() if a.created_at else None,
+        "last_sent_at": a.last_sent_at.isoformat() if a.last_sent_at else None,
+        "sent_count": a.sent_count,
+    }
+
+
+def _owned_alert(db: Session, sub: AlertSubscriber, alert_id: UUID) -> SearchAlert:
+    alert = db.query(SearchAlert).filter(SearchAlert.id == alert_id, SearchAlert.email == sub.email).first()
+    if not alert:
+        raise HTTPException(404, "Alerta não encontrado")
+    return alert
+
+
+@router.post("/alerts/manage/link")
+def request_manage_link(body: ManageLinkIn, request: Request, db: Session = Depends(get_db)):
+    """Manda o link de gerenciar para o e-mail. A resposta é sempre a mesma (não revela se o e-mail tem alertas)."""
+    if not mail_enabled():
+        raise HTTPException(503, "Alertas por e-mail ainda não estão disponíveis")
+    _rate_limit(f"ml:{_ip(request)}", 5, 3600)
+    email = body.email.lower()
+    _rate_limit(f"ml-mail:{email}", 3, 3600)
+    ok = {"status": "sent_if_exists"}
+    if body.website:
+        return ok
+    count = db.query(func.count(SearchAlert.id)).filter(SearchAlert.email == email).scalar()
+    if count:
+        sub = alert_svc.get_subscriber(db, email)
+        db.commit()
+        alert_svc.send_manage_link(sub, count)
+    return ok
+
+
+@router.get("/alerts/manage")
+def manage_alerts(x_manage_token: Optional[str] = Header(default=None), db: Session = Depends(get_db)):
+    sub = _subscriber(db, x_manage_token)
+    alerts = (db.query(SearchAlert).filter(SearchAlert.email == sub.email)
+              .order_by(SearchAlert.created_at.desc()).all())
+    return {"email": sub.email, "max_alerts": settings.alerts_max_per_email, "alerts": [_alert_out(a) for a in alerts]}
+
+
+@router.post("/alerts/manage/alerts", status_code=201)
+def manage_create_alert(body: AlertEditIn, x_manage_token: Optional[str] = Header(default=None),
+                        db: Session = Depends(get_db)):
+    sub = _subscriber(db, x_manage_token)
+    try:
+        filters = alert_svc.clean_filters(body.filters or {})
+    except ValidationError:
+        raise HTTPException(422, "Filtros inválidos")
+    active = db.query(func.count(SearchAlert.id)).filter(
+        SearchAlert.email == sub.email, SearchAlert.active.is_(True)).scalar()
+    if active >= settings.alerts_max_per_email:
+        raise HTTPException(429, f"Limite de {settings.alerts_max_per_email} alertas ativos por e-mail")
+    now = datetime.now(timezone.utc)
+    # o link mágico veio do próprio e-mail: o alerta já nasce confirmado
+    alert = SearchAlert(email=sub.email, filters=filters, label=alert_svc.describe_filters(filters)[:300],
+                        token=alert_svc.new_token(), confirmed=True, confirmed_at=now, last_checked_at=now, active=True)
+    db.add(alert)
+    db.commit()
+    return _alert_out(alert)
+
+
+@router.patch("/alerts/manage/alerts/{alert_id}")
+def manage_edit_alert(alert_id: UUID, body: AlertEditIn, x_manage_token: Optional[str] = Header(default=None),
+                      db: Session = Depends(get_db)):
+    sub = _subscriber(db, x_manage_token)
+    alert = _owned_alert(db, sub, alert_id)
+    now = datetime.now(timezone.utc)
+    if body.filters is not None:
+        try:
+            filters = alert_svc.clean_filters(body.filters)
+        except ValidationError:
+            raise HTTPException(422, "Filtros inválidos")
+        alert.filters = filters
+        alert.label = alert_svc.describe_filters(filters)[:300]
+    if body.active is not None and (body.active != alert.active or (body.active and not alert.confirmed)):
+        if body.active:
+            others = db.query(func.count(SearchAlert.id)).filter(
+                SearchAlert.email == sub.email, SearchAlert.active.is_(True), SearchAlert.id != alert.id).scalar()
+            if others >= settings.alerts_max_per_email:
+                raise HTTPException(429, f"Limite de {settings.alerts_max_per_email} alertas ativos por e-mail")
+            if not alert.confirmed:  # o link mágico comprova o e-mail
+                alert.confirmed = True
+                alert.confirmed_at = now
+            alert.last_checked_at = now  # ao reativar, não manda o acumulado do período pausado
+        alert.active = bool(body.active)
+    db.commit()
+    return _alert_out(alert)
+
+
+@router.delete("/alerts/manage/alerts/{alert_id}", status_code=204)
+def manage_delete_alert(alert_id: UUID, x_manage_token: Optional[str] = Header(default=None),
+                        db: Session = Depends(get_db)):
+    sub = _subscriber(db, x_manage_token)
+    db.delete(_owned_alert(db, sub, alert_id))
+    db.commit()

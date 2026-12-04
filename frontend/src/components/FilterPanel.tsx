@@ -11,6 +11,8 @@ type Props = {
   sources: Source[];
   onChange: (patch: Partial<Filters>) => void;
   onClear: () => void;
+  /** Editando um alerta: esconde opções que não fazem sentido nele (ex.: "somente novidades"). */
+  forAlert?: boolean;
 };
 
 const csv = (v?: string) => (v ? v.split(",").filter(Boolean) : []);
@@ -46,7 +48,7 @@ function Pills({ options, value, onSelect }: { options: { v: string; l: string }
 
 const MIN_OPTS = (max: number) => [{ v: "", l: "Qualquer" }, ...Array.from({ length: max }, (_, i) => ({ v: `${i + 1}`, l: `${i + 1}+` }))];
 
-export default function FilterPanel({ filters, facets, sources, onChange, onClear }: Props) {
+export default function FilterPanel({ filters, facets, sources, onChange, onClear, forAlert }: Props) {
   const [search, setSearch] = useState(filters.search || "");
   const [minPrice, setMinPrice] = useState(filters.min_price || "");
   const [maxPrice, setMaxPrice] = useState(filters.max_price || "");
@@ -202,7 +204,7 @@ export default function FilterPanel({ filters, facets, sources, onChange, onClea
           ["with_price", "Somente com preço informado"],
           ["with_photos", "Somente com fotos"],
           ["is_new", "Somente novidades"],
-        ] as const).map(([k, label]) => (
+        ] as const).filter(([k]) => !(forAlert && k === "is_new")).map(([k, label]) => (
           <label key={k} className="flex cursor-pointer items-center gap-2 py-1">
             <input type="checkbox" checked={filters[k] === "true"} onChange={(e) => onChange({ [k]: e.target.checked ? "true" : undefined })}
               className="h-4 w-4 rounded border-slate-300 text-brand-600 focus:ring-brand-500" />

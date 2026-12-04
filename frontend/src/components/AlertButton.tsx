@@ -2,14 +2,9 @@
 
 import { useState } from "react";
 import type { Filters } from "@/types";
-import { api } from "@/services/api";
+import { alertFilters, api } from "@/services/api";
 import { useSiteConfig } from "@/hooks/useSiteConfig";
 import { CloseIcon } from "./Icons";
-
-const ALERT_KEYS: (keyof Filters)[] = [
-  "business_type", "property_type", "neighborhood", "city", "min_price", "max_price", "min_area",
-  "bedrooms", "bathrooms", "garage_spaces", "source_id", "search", "with_price", "with_photos",
-];
 
 /** "Me avise de novos imóveis": salva os filtros atuais + e-mail (confirmação por e-mail). */
 export default function AlertButton({ filters, summary }: { filters: Filters; summary: string[] }) {
@@ -21,8 +16,7 @@ export default function AlertButton({ filters, summary }: { filters: Filters; su
   const [msg, setMsg] = useState("");
   if (!cfg?.alerts_enabled) return null;
 
-  const picked: Record<string, string> = {};
-  ALERT_KEYS.forEach((k) => { if (filters[k]) picked[k] = filters[k] as string; });
+  const picked = alertFilters(filters);
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -51,7 +45,8 @@ export default function AlertButton({ filters, summary }: { filters: Filters; su
             {state === "done" ? (
               <p className="mt-4 text-sm text-slate-700">
                 Pronto! Enviamos um link de confirmação para <strong>{email}</strong>. Confirme por lá para começar a receber
-                os imóveis novos desta busca (veja também a caixa de spam).
+                os imóveis novos desta busca (veja também a caixa de spam). No mesmo e-mail vai um link para ver, editar ou
+                pausar todos os seus alertas.
               </p>
             ) : (
               <form onSubmit={submit} className="mt-4 space-y-4">
@@ -70,7 +65,8 @@ export default function AlertButton({ filters, summary }: { filters: Filters; su
                 <button type="submit" disabled={state === "sending"} className="btn-primary w-full">
                   {state === "sending" ? "Enviando…" : "Criar alerta"}
                 </button>
-                <p className="text-xs text-slate-400">Você pode cancelar a qualquer momento pelo link em cada e-mail.</p>
+                <p className="text-xs text-slate-400">Você pode editar ou cancelar a qualquer momento pelo link em cada e-mail.{" "}
+                  <a href="/alertas/gerenciar" className="underline">Já tem alertas?</a></p>
               </form>
             )}
           </div>

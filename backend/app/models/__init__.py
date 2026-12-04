@@ -6,5 +6,6 @@ from app.models.property_image import PropertyImage
 from app.models.scrape_run import ScrapeRun
 from app.models.owner_listing import OwnerListing, OwnerListingStatus
 from app.models.search_alert import SearchAlert
+from app.models.alert_subscriber import AlertSubscriber
 
-__all__ = ["City", "Source", "Property", "PropertyRaw", "PropertyImage", "ScrapeRun", "OwnerListing", "OwnerListingStatus", "SearchAlert"]
+__all__ = ["City", "Source", "Property", "PropertyRaw", "PropertyImage", "ScrapeRun", "OwnerListing", "OwnerListingStatus", "SearchAlert", "AlertSubscriber"]

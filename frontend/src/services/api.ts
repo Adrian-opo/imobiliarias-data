@@ -31,6 +31,7 @@ async function request<T>(path: string, init?: RequestInit & { timeoutMs?: numbe
       } catch { /* corpo não-JSON */ }
       throw new ApiError(detail || (res.status === 404 ? "Não encontrado" : `Erro ${res.status} na API`), res.status);
     }
+    if (res.status === 204) return null as T;
     return (await res.json()) as T;
   } catch (err) {
     if (err instanceof ApiError) throw err;
@@ -52,6 +53,24 @@ export function toQuery(filters: Filters, extra: Record<string, string | number 
 
 export interface SiteConfig { livepix_url: string | null; alerts_enabled: boolean }
 
+export interface ManagedAlert {
+  id: string; label: string; filters: Record<string, string | number | boolean>; confirmed: boolean; active: boolean;
+  created_at: string; last_sent_at: string | null; sent_count: number;
+}
+export interface ManageData { email: string; max_alerts: number; alerts: ManagedAlert[] }
+
+/** Filtros que podem ser salvos num alerta (iguais aos do backend). */
+export const ALERT_KEYS = [
+  "business_type", "property_type", "neighborhood", "city", "min_price", "max_price", "min_area",
+  "bedrooms", "bathrooms", "garage_spaces", "source_id", "search", "with_price", "with_photos",
+] as const;
+
+export function alertFilters(f: Filters): Record<string, string> {
+  const out: Record<string, string> = {};
+  ALERT_KEYS.forEach((k) => { const v = f[k]; if (v !== undefined && `${v}`.trim() !== "") out[k] = `${v}`; });
+  return out;
+}
+
 export interface OwnerListing {
   id: string; status: string; business_type: string; property_type: string; title: string;
   description: string | null; price: number | null; city: string; neighborhood: string | null;
@@ -64,6 +83,9 @@ export interface OwnerListing {
 const json = (body: unknown): RequestInit => ({
   method: "POST", body: JSON.stringify(body), headers: { "Content-Type": "application/json" },
 });
+const manage = (token: string, init: RequestInit = {}): RequestInit => ({
+  ...init, headers: { ...(init.headers || {}), "X-Manage-Token": token },
+});
 const admin = (token: string, init: RequestInit = {}): RequestInit => ({
   ...init, headers: { ...(init.headers || {}), "X-Admin-Token": token },
 });
@@ -72,8 +94,19 @@ export const api = {
   siteConfig: () => request<SiteConfig>("/site-config"),
   createAlert: (email: string, filters: Record<string, string>, website = "") =>
     request<{ status: string }>("/alerts", json({ email, filters, website })),
-  confirmAlert: (token: string) => request<{ status: string; label: string; email: string }>("/alerts/confirm", json({ token })),
-  unsubscribeAlert: (token: string) => request<{ status: string; label: string }>("/alerts/unsubscribe", json({ token })),
+  confirmAlert: (token: string) =>
+    request<{ status: string; label: string; email: string; manage_token?: string }>("/alerts/confirm", json({ token })),
+  unsubscribeAlert: (token: string) =>
+    request<{ status: string; label: string; manage_token?: string }>("/alerts/unsubscribe", json({ token })),
+  // Gerenciar alertas pelo link mágico (token no cabeçalho, sem senha)
+  manageLink: (email: string, website = "") => request<{ status: string }>("/alerts/manage/link", json({ email, website })),
+  manageGet: (token: string) => request<ManageData>("/alerts/manage", manage(token)),
+  manageCreate: (token: string, filters: Record<string, string>) =>
+    request<ManagedAlert>("/alerts/manage/alerts", manage(token, json({ filters }))),
+  manageEdit: (token: string, id: string, patch: { filters?: Record<string, string>; active?: boolean }) =>
+    request<ManagedAlert>(`/alerts/manage/alerts/${encodeURIComponent(id)}`, manage(token, { ...json(patch), method: "PATCH" })),
+  manageDelete: (token: string, id: string) =>
+    request<null>(`/alerts/manage/alerts/${encodeURIComponent(id)}`, manage(token, { method: "DELETE" })),
   createOwnerListing: (form: FormData) =>
     request<{ status: string; id?: string }>("/owner-listings", { method: "POST", body: form, timeoutMs: 120000 }),
   adminListings: (token: string, status = "pending") =>
