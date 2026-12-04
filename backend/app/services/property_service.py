@@ -1,6 +1,7 @@
 """
 Business logic for property CRUD and deduplication.
 """
+import re
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 from uuid import UUID
@@ -488,7 +489,15 @@ def canonicalize_neighborhoods(db: Session) -> int:
     for (city_l, _), variants in groups.items():
         if len(variants) < 2:
             continue
-        best = max(variants, key=lambda v: (sum(ord(c) > 127 for c in v[0]) > 0, v[1], -sum(c.isupper() for c in v[0])))[0]
+        # preferência: sem prefixo "Bairro", sem dígito ("Dois de Abril" > "02 de Abril"),
+        # com acentos, mais frequente, menos maiúsculas
+        best = max(variants, key=lambda v: (
+            not re.match(r"(?i)bairro\b", v[0]),
+            not re.match(r"\d", v[0]),
+            sum(ord(c) > 127 for c in v[0]) > 0,
+            v[1],
+            -sum(c.isupper() for c in v[0]),
+        ))[0]
         for hood, _count in variants:
             if hood != best:
                 changed += (

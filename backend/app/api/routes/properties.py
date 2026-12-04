@@ -24,7 +24,7 @@ from app.services.property_service import (
     get_stats,
     get_facets,
 )
-from app.models.property import Property
+from app.models.property import Property, PropertyStatus
 from app.models.source import Source
 from app.models.city import City
 
@@ -150,7 +150,7 @@ def list_properties(
 def get_property(property_id: UUID, db: Session = Depends(get_db)):
     prop = get_property_by_id(db, property_id)
     if not prop:
-        raise HTTPException(status_code=404, detail="Property not found")
+        raise HTTPException(status_code=404, detail="Imóvel não encontrado")
 
     # Build explicitly to avoid Pydantic from_attributes enum coercion issues
     return PropertyOut(
@@ -200,6 +200,21 @@ def get_property(property_id: UUID, db: Session = Depends(get_db)):
             is_active=prop.source.is_active,
         ) if prop.source else None,
     )
+
+
+@router.get("/sitemap/properties")
+def sitemap_properties(db: Session = Depends(get_db)):
+    """IDs e data da última atualização dos imóveis ativos (para o sitemap.xml)."""
+    rows = (
+        db.query(Property.id, Property.updated_at, Property.last_seen_at)
+        .filter(Property.status == PropertyStatus.ACTIVE)
+        .order_by(Property.last_seen_at.desc())
+        .all()
+    )
+    return [
+        {"id": str(pid), "lastmod": max(d for d in (upd, seen) if d is not None).isoformat() if (upd or seen) else None}
+        for pid, upd, seen in rows
+    ]
 
 
 @router.get("/facets", response_model=FacetsOut)

@@ -233,3 +233,16 @@ def test_city_variants():
     assert normalize_city("Ouro Preto D'Oeste") == "Ouro Preto do Oeste"
     assert normalize_city("Nova Brasília - Ji-paraná") == "Ji-Paraná"
     assert normalize_city("ji-parana-ro") == "Ji-Paraná"
+
+
+def test_neighborhood_key_variantes_de_grafia():
+    from app.services.normalize import neighborhood_key as k
+
+    assert k("02 de Abril") == k("2 de Abril") == k("Dois de Abril")
+    assert k("Área Rural de Ji") == k("Área Rural de Ji-Paraná")
+    assert k("Bairro Centro") == k("Centro")
+    assert k("Bairro Park São Pedro") == k("Bairro Parque São Pedro") == k("Parque São Pedro")
+    # bairros diferentes continuam separados
+    assert k("São Pedro") != k("Parque São Pedro")
+    assert k("Zona Rural") != k("Área Rural")
+    assert k("Colina Park I") != k("Colina Park II")

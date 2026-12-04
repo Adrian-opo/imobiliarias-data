@@ -191,11 +191,24 @@ def strip_accents(text: str) -> str:
     return "".join(c for c in unicodedata.normalize("NFD", text) if unicodedata.category(c) != "Mn")
 
 
+_NUMBER_WORDS = {
+    "um": "1", "dois": "2", "tres": "3", "quatro": "4", "cinco": "5", "seis": "6",
+    "sete": "7", "oito": "8", "nove": "9", "dez": "10",
+}
+
+
 def neighborhood_key(text: str) -> str:
-    """Chave para agrupar variações do mesmo bairro (acentos, caixa, hífens)."""
+    """Chave para agrupar variações do mesmo bairro (acentos, caixa, hífens, prefixo
+    "Bairro", "Park"/"Parque", "Dois"/"02"/"2", "de Ji"/"de Ji-Paraná")."""
     t = strip_accents(text or "").lower().replace("-", " ")
     t = re.sub(r"\bji\s*parana\b", "", t)
     t = re.sub(r"\s+", " ", t).strip()
+    t = re.sub(r"\s+(de|do|da)\s+ji$", "", t)          # "Área Rural de Ji" (cortado)
+    t = re.sub(r"^bairro:?\s+(?=\S)", "", t)            # "Bairro Centro" -> "centro"
+    t = re.sub(r"^park\b", "parque", t)                  # "Park São Pedro" -> "parque sao pedro"
+    words = [_NUMBER_WORDS.get(w, w) for w in t.split()]
+    words = [w.lstrip("0") or "0" if w.isdigit() else w for w in words]  # "02" -> "2"
+    t = " ".join(words)
     return re.sub(r"\s+(de|do|da)$", "", t)
 
 
