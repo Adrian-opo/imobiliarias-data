@@ -8,7 +8,7 @@ import { TYPE_LABELS, api, hostOf, timeAgo } from "@/services/api";
 import PropertyCard, { PropertyCardSkeleton } from "@/components/PropertyCard";
 import { BuildingIcon, SearchIcon, SparkIcon } from "@/components/Icons";
 
-export default function HomePage() {
+export default function HomeClient() {
   const router = useRouter();
   const [stats, setStats] = useState<Stats | null>(null);
   const [latest, setLatest] = useState<PropertyListItem[] | null>(null);

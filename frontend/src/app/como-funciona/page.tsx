@@ -1,4 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
+
+export const metadata: Metadata = {
+  title: "Como funciona",
+  description:
+    "Como reunimos os anúncios das imobiliárias de Ji-Paraná num só lugar: coleta respeitando o robots.txt, padronização dos dados e atualização automática.",
+  alternates: { canonical: "/como-funciona" },
+};
 
 const STEPS = [
   ["Coleta educada", "Várias vezes por dia lemos as páginas públicas de cada imobiliária de Ji-Paraná. Respeitamos o robots.txt (inclusive Crawl-delay), espaçamos as requisições e usamos as listagens/sitemaps sempre que possível para fazer poucas requisições."],

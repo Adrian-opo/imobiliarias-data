@@ -21,6 +21,9 @@ RUN npm run build
 # Production image
 FROM node:20-alpine AS runner
 WORKDIR /app
+# A renderização no servidor (páginas de imóvel, sitemap) chama a API direto pela rede interna.
+ARG API_PROXY_TARGET=
+ENV API_INTERNAL_URL=$API_PROXY_TARGET
 
 COPY --from=base /app/public ./public
 COPY --from=base /app/.next/standalone ./

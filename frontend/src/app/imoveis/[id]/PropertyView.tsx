@@ -2,12 +2,10 @@
 
 import Link from "next/link";
 import SupportButton from "@/components/SupportButton";
-import { useParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import type { PropertyDetail } from "@/types";
 import { BUSINESS_LABELS, TYPE_LABELS, api, formatArea, formatPrice, hostOf, timeAgo } from "@/services/api";
 import PropertyImage from "@/components/PropertyImage";
-import { ErrorState } from "@/components/States";
 import { AreaIcon, BathIcon, BedIcon, CarIcon, ChevronLeft, ChevronRight, CloseIcon, ExternalIcon, PinIcon } from "@/components/Icons";
 
 function Gallery({ images, title }: { images: string[]; title: string }) {
@@ -69,25 +67,7 @@ function Gallery({ images, title }: { images: string[]; title: string }) {
   );
 }
 
-export default function PropertyPage() {
-  const { id } = useParams<{ id: string }>();
-  const [p, setP] = useState<PropertyDetail | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const load = useCallback(() => {
-    setError(null);
-    api.property(id).then(setP).catch((e) => setError(e.message));
-  }, [id]);
-  useEffect(load, [load]);
-
-  if (error) return <div className="container-page py-10"><ErrorState message={error} onRetry={load} /></div>;
-  if (!p) return (
-    <div className="container-page animate-pulse py-10">
-      <div className="aspect-[16/9] rounded-2xl bg-slate-200" />
-      <div className="mt-6 h-8 w-1/2 rounded bg-slate-200" />
-    </div>
-  );
-
+export default function PropertyView({ p }: { p: PropertyDetail }) {
   const images = p.images.map((im) => im.url);
   const place = [p.neighborhood, p.city].filter(Boolean).join(", ");
   const area = formatArea(p);
@@ -179,7 +159,7 @@ export default function PropertyPage() {
                     <Link href={`/imoveis?source_id=${p.source.id}`} className="mt-3 block font-semibold text-slate-700 hover:text-brand-700">Ver outros imóveis desta imobiliária →</Link>
                   </>
                 )}
-                <p className="mt-3 text-xs text-slate-400">Visto pela primeira vez {timeAgo(p.first_seen_at)} · atualizado {timeAgo(p.last_seen_at)}</p>
+                <p className="mt-3 text-xs text-slate-400" suppressHydrationWarning>Visto pela primeira vez {timeAgo(p.first_seen_at)} · atualizado {timeAgo(p.last_seen_at)}</p>
               </div>
             )}
             <SupportButton variant="card" />

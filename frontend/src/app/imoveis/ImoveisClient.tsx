@@ -169,7 +169,7 @@ function Listing() {
   );
 }
 
-export default function ImoveisPage() {
+export default function ImoveisClient() {
   return (
     <Suspense fallback={<div className="container-page py-8 text-slate-500">Carregando…</div>}>
       <Listing />
